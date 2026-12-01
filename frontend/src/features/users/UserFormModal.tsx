@@ -1,0 +1,104 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+
+import { Button, Checkbox, Field, Input, Modal } from "@/components/ui";
+import { useToast } from "@/components/ui/toast";
+import { api, ApiError, errorMessage, type FieldErrors } from "@/lib/api";
+import type { Department, UserRow } from "@/lib/types";
+
+interface Props {
+  user: UserRow | null;
+  departments: Department[];
+  onClose: () => void;
+}
+
+export function UserFormModal({ user, departments, onClose }: Props) {
+  const isNew = user === null;
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [form, setForm] = useState({
+    username: user?.username ?? "",
+    first_name: user?.first_name ?? "",
+    last_name: user?.last_name ?? "",
+    password: "",
+    department_ids: user?.departments.map((d) => d.id) ?? [],
+  });
+  const [errors, setErrors] = useState<FieldErrors>({});
+
+  const save = useMutation({
+    mutationFn: () => {
+      const { password, ...rest } = form;
+      return isNew ? api.post<UserRow>("users", { ...rest, password }) : api.patch<UserRow>(`users/${user.id}`, rest);
+    },
+    onSuccess: () => {
+      toast.success(isNew ? "کاربر جدید ساخته شد." : "تغییرات کاربر ذخیره شد.");
+      qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: ["departments"] });
+      onClose();
+    },
+    onError: (err) => {
+      if (err instanceof ApiError) setErrors(err.fields);
+      toast.error(errorMessage(err));
+    },
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const local: FieldErrors = {};
+    if (!form.first_name.trim()) local.first_name = ["نام الزامی است."];
+    if (!form.last_name.trim()) local.last_name = ["نام خانوادگی الزامی است."];
+    if (!form.username.trim()) local.username = ["نام کاربری الزامی است."];
+    if (isNew && form.password.length < 8) local.password = ["رمز عبور باید دست‌کم ۸ کاراکتر باشد."];
+    setErrors(local);
+    if (Object.keys(local).length === 0) save.mutate();
+  }
+
+  function toggleDept(id: number, on: boolean) {
+    setForm((f) => ({
+      ...f,
+      department_ids: on ? [...f.department_ids, id] : f.department_ids.filter((d) => d !== id),
+    }));
+  }
+
+  return (
+    <Modal
+      open
+      title={isNew ? "کاربر جدید" : `ویرایش ${user.full_name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="submit" form="user-form" loading={save.isPending}>ذخیره</Button>
+          <Button variant="ghost" onClick={onClose}>انصراف</Button>
+        </>
+      }
+    >
+      <form id="user-form" onSubmit={submit} className="space-y-4" noValidate>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="نام" error={errors.first_name}>
+            {(id) => <Input id={id} value={form.first_name} invalid={!!errors.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />}
+          </Field>
+          <Field label="نام خانوادگی" error={errors.last_name}>
+            {(id) => <Input id={id} value={form.last_name} invalid={!!errors.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} />}
+          </Field>
+        </div>
+        <Field label="نام کاربری" error={errors.username} hint="حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط">
+          {(id) => <Input id={id} dir="ltr" autoComplete="off" value={form.username} invalid={!!errors.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />}
+        </Field>
+        {isNew && (
+          <Field label="رمز عبور" error={errors.password} hint="دست‌کم ۸ کاراکتر، نه فقط عدد">
+            {(id) => <Input id={id} dir="ltr" type="password" autoComplete="new-password" value={form.password} invalid={!!errors.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />}
+          </Field>
+        )}
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">دپارتمان‌ها</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {departments.map((d) => (
+              <Checkbox key={d.id} label={d.name} checked={form.department_ids.includes(d.id)} onChange={(on) => toggleDept(d.id, on)} />
+            ))}
+          </div>
+          {errors.department_ids && <p className="mt-1 text-xs text-red-600">{errors.department_ids[0]}</p>}
+        </fieldset>
+      </form>
+    </Modal>
+  );
+}

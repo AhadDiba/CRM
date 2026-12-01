@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+backend/test.sqlite3
+backend/staticfiles/
+backend/media/
+frontend/node_modules/
+frontend/dist/
+deploy/.env
+*.log
+.ruff_cache/
+.pytest_cache/
+frontend/test-results/
+frontend/playwright-report/
+frontend/tsconfig.tsbuildinfo

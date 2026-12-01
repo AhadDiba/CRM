@@ -1,0 +1,208 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+
+import { cn } from "@/lib/cn";
+import type { Me, Theme } from "@/lib/types";
+
+import { ME_KEY, useAuth } from "./auth";
+import { saveTheme } from "./theme";
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: ReactNode;
+  perm?: string;
+}
+
+const icon = (d: string) => (
+  <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+
+const MAIN_NAV: NavItem[] = [
+  { to: "/", label: "داشبورد", icon: icon("M3 12l9-8 9 8M5 10v10h14V10") },
+];
+
+const ADMIN_NAV: NavItem[] = [
+  { to: "/admin/users", label: "کاربران", icon: icon("M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6"), perm: "user.manage" },
+  { to: "/admin/departments", label: "دپارتمان‌ها", icon: icon("M4 20V8l8-4 8 4v12M9 20v-6h6v6"), perm: "department.manage" },
+  { to: "/admin/announcements", label: "اعلانات عمومی", icon: icon("M4 10v4h3l6 4V6L7 10H4zM17 9a4 4 0 0 1 0 6"), perm: "announcement.manage" },
+  { to: "/admin/audit", label: "گزارش رویدادها", icon: icon("M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"), perm: "audit.view" },
+];
+
+export function Layout() {
+  const { me, can } = useAuth();
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("crm-sidebar") === "1");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  if (!me) return null;
+
+  const toggle = () => {
+    setCollapsed((c) => {
+      localStorage.setItem("crm-sidebar", c ? "0" : "1");
+      return !c;
+    });
+  };
+
+  const departmentNav: NavItem[] = me.departments.map((d) => ({
+    to: `/departments/${d.id}`,
+    label: d.name,
+    icon: icon("M4 6h16M4 12h16M4 18h10"),
+  }));
+
+  const sidebar = (
+    <nav className="flex h-full flex-col gap-6 overflow-y-auto p-3" aria-label="منوی اصلی">
+      <div className="flex h-10 items-center gap-2 px-2">
+        <img src="/icon.svg" alt="" className="size-7" />
+        {!collapsed && <span className="font-bold">سامانه سازمان</span>}
+      </div>
+      <NavGroup items={MAIN_NAV} collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
+      {departmentNav.length > 0 && (
+        <NavGroup title="دپارتمان‌های من" items={departmentNav} collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
+      )}
+      {ADMIN_NAV.some((i) => !i.perm || can(i.perm)) && (
+        <NavGroup
+          title="مدیریت"
+          items={ADMIN_NAV.filter((i) => !i.perm || can(i.perm))}
+          collapsed={collapsed}
+          onNavigate={() => setMobileOpen(false)}
+        />
+      )}
+      <button
+        type="button"
+        onClick={toggle}
+        className="mt-auto hidden items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-500 hover:bg-zinc-100 lg:flex dark:hover:bg-zinc-800"
+        aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"}
+      >
+        {icon(collapsed ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6")}
+        {!collapsed && "جمع کردن منو"}
+      </button>
+    </nav>
+  );
+
+  return (
+    <div className="flex h-dvh">
+      <aside
+        className={cn(
+          "hidden shrink-0 border-l border-zinc-200 bg-white transition-[width] duration-200 lg:block dark:border-zinc-800 dark:bg-zinc-900",
+          collapsed ? "w-16" : "w-64",
+        )}
+      >
+        {sidebar}
+      </aside>
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
+          <aside className="animate-fade-in absolute inset-y-0 right-0 w-64 bg-white dark:bg-zinc-900">{sidebar}</aside>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar me={me} onMenu={() => setMobileOpen(true)} />
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-6xl p-4 sm:p-6">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function NavGroup({ title, items, collapsed, onNavigate }: { title?: string; items: NavItem[]; collapsed: boolean; onNavigate: () => void }) {
+  return (
+    <div className="space-y-1">
+      {title && !collapsed && <p className="px-3 text-xs font-medium text-zinc-400">{title}</p>}
+      {items.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.to === "/"}
+          onClick={onNavigate}
+          title={collapsed ? item.label : undefined}
+          className={({ isActive }) =>
+            cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+              isActive
+                ? "bg-brand-50 font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-100"
+                : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800",
+            )
+          }
+        >
+          {item.icon}
+          {!collapsed && <span className="truncate">{item.label}</span>}
+        </NavLink>
+      ))}
+    </div>
+  );
+}
+
+const THEME_LABELS: Record<Theme, string> = { light: "روشن", dark: "تاریک", system: "مطابق سیستم" };
+
+function Topbar({ me, onMenu }: { me: Me; onMenu: () => void }) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+
+  async function changeTheme(theme: Theme) {
+    qc.setQueryData<Me | null>(ME_KEY, (prev) => (prev ? { ...prev, theme } : prev));
+    await saveTheme(theme).catch(() => undefined);
+  }
+
+  return (
+    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <button type="button" className="rounded-md p-1.5 hover:bg-zinc-100 lg:hidden dark:hover:bg-zinc-800" onClick={onMenu} aria-label="منو">
+        {icon("M4 6h16M4 12h16M4 18h16")}
+      </button>
+      <div className="flex-1" />
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          aria-expanded={open}
+        >
+          <span className="flex size-8 items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-700">
+            {me.first_name.charAt(0)}
+          </span>
+          <span className="hidden sm:inline">{me.full_name}</span>
+        </button>
+        {open && (
+          <div
+            className="animate-fade-in absolute left-0 top-12 z-30 w-56 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
+            onMouseLeave={() => setOpen(false)}
+          >
+            <p className="px-2 pb-2 text-xs text-zinc-500 ltr">{me.username}</p>
+            <button type="button" className="w-full rounded-md px-2 py-2 text-right text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={() => { setOpen(false); navigate("/profile"); }}>
+              پروفایل و رمز عبور
+            </button>
+            <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+            <p className="px-2 py-1 text-xs text-zinc-400">تم</p>
+            {(Object.keys(THEME_LABELS) as Theme[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={cn("w-full rounded-md px-2 py-1.5 text-right text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800", me.theme === t && "font-semibold text-brand-600")}
+                onClick={() => changeTheme(t)}
+              >
+                {THEME_LABELS[t]}
+              </button>
+            ))}
+            <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+            <button
+              type="button"
+              className="w-full rounded-md px-2 py-2 text-right text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
+              onClick={async () => {
+                await logout();
+                navigate("/login", { replace: true });
+              }}
+            >
+              خروج
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}

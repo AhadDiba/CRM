@@ -1,0 +1,61 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+
+import { ToastProvider } from "@/components/ui/toast";
+import { AnnouncementsAdminPage } from "@/features/announcements/AnnouncementsAdminPage";
+import { AuditPage } from "@/features/audit/AuditPage";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { DepartmentPage } from "@/features/departments/DepartmentPage";
+import { DepartmentsAdminPage } from "@/features/departments/DepartmentsAdminPage";
+import { NotFoundPage } from "@/features/NotFoundPage";
+import { ProfilePage } from "@/features/profile/ProfilePage";
+import { UsersPage } from "@/features/users/UsersPage";
+import { ApiError } from "@/lib/api";
+
+import { AuthProvider, RequireAuth, RequirePermission } from "./auth";
+import { Layout } from "./Layout";
+import { ThemeSync } from "./theme";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
+    },
+  },
+});
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <ThemeSync />
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route
+                element={
+                  <RequireAuth>
+                    <Layout />
+                  </RequireAuth>
+                }
+              >
+                <Route index element={<DashboardPage />} />
+                <Route path="departments/:id" element={<DepartmentPage />} />
+                <Route path="profile" element={<ProfilePage />} />
+                <Route path="admin/users" element={<RequirePermission code="user.manage"><UsersPage /></RequirePermission>} />
+                <Route path="admin/departments" element={<RequirePermission code="department.manage"><DepartmentsAdminPage /></RequirePermission>} />
+                <Route path="admin/announcements" element={<RequirePermission code="announcement.manage"><AnnouncementsAdminPage /></RequirePermission>} />
+                <Route path="admin/audit" element={<RequirePermission code="audit.view"><AuditPage /></RequirePermission>} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </AuthProvider>
+        </BrowserRouter>
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}

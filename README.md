@@ -1,0 +1,59 @@
+# CRM سازمانی فارسی
+
+سامانه مدیریت سازمان: Django + DRF در Backend، React + TypeScript + Vite + Tailwind در Frontend، PostgreSQL، Redis و Caddy، همه با Docker Compose.
+
+سند طراحی کامل: https://claude.ai/artifact/3Q7nC2wLxEU5VRKyXdx3e5
+
+## وضعیت
+
+| مرحله | محتوا | وضعیت |
+| --- | --- | --- |
+| ۱ | ساختار، احراز هویت، کاربران، دپارتمان‌ها، مجوزها، داشبورد، اعلانات، Audit Log | ✅ تست‌شده (۳۲ pytest روی SQLite و PostgreSQL، ۶ Vitest، ۴ Playwright) |
+| ۲ | تسک، گزارش کار، تأیید/برگشت، پیوست | — |
+| ۳ | چت، اعلان لحظه‌ای، WebSocket | — |
+| ۴ | گزارش‌گیری، نمودار، Excel/CSV | — |
+| ۵ | بکاپ، ریستور، آپدیت، Rollback | — |
+| ۶ | نصب Windows/Ubuntu، دامنه، TLS، PWA | — |
+
+## اجرای آزمایشی (Ubuntu یا Windows با Docker Desktop)
+
+```bash
+cd deploy
+cp .env.example .env      # مقادیر change-me را عوض کنید
+docker compose up -d --build
+docker compose logs -f backend
+```
+
+سپس `https://localhost` را باز کنید و با `CRM_ADMIN_USERNAME` و `CRM_ADMIN_PASSWORD` وارد شوید.
+اجرای دوباره `docker compose up -d` هیچ داده‌ای را پاک نمی‌کند: migrate و bootstrap هر دو Idempotent هستند.
+
+## توسعه
+
+```bash
+# Backend
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements/dev.txt
+pytest
+
+# Frontend
+cd frontend
+npm install
+npm run dev        # http://localhost:5173 ، درخواست‌های /api به localhost:8000 می‌روند
+npm test
+npm run typecheck
+npm run build
+
+# تست End-to-End (Backend روی 8000 و `npm run dev` در حال اجرا، پس از `manage.py bootstrap`)
+npx playwright install chromium   # یک‌بار؛ یا E2E_CHROME=/usr/bin/google-chrome
+E2E_ADMIN_PASSWORD='...' npm run e2e
+```
+
+Lint Backend: `ruff check .` (قواعد در `backend/ruff.toml`).
+
+## اصول
+
+- تمام رابط کاربری فارسی و RTL؛ تاریخ در UI شمسی و در دیتابیس UTC.
+- همه مجوزها در Backend بررسی می‌شوند (`apps/accounts/access.py`)؛ Frontend فقط نمایش را تنظیم می‌کند.
+- Secretها فقط در `deploy/.env` (خارج از Git).
+- رویدادهای مهم در `audit_logs` ثبت می‌شوند و این جدول قابل ویرایش یا حذف نیست؛ رمز و توکن هرگز در آن یا در لاگ ذخیره نمی‌شود.
