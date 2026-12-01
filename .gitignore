@@ -13,3 +13,4 @@ deploy/.env
 frontend/test-results/
 frontend/playwright-report/
 frontend/tsconfig.tsbuildinfo
+dump.rdb

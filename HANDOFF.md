@@ -10,7 +10,7 @@
 - Backend: ۳۲ تست pytest روی SQLite و PostgreSQL 16 سبز؛ `ruff check` (F، E9، B، I) تمیز؛ `makemigrations --check` بدون تغییر.
 - Frontend: `npm run typecheck`، ۶ تست Vitest و `npm run build` سبز؛ `npm audit` بدون آسیب‌پذیری.
 - End-to-End: ۴ تست Playwright روی Backend واقعی (PostgreSQL + Redis): ورود و پیام خطای فارسی، RTL و فونت Vazirmatn، ساخت کاربر و محدودیت دید دپارتمان، اعلان روی داشبورد، تاریخ شمسی، تم تاریک.
-- `docker compose up` در محیط تست اجرا نشد چون دسترسی به Docker Hub نبود؛ روی سرور هدف باید یک‌بار اجرا شود.
+- `docker compose up` در محیط تست اجرا نشد چون دسترسی به Docker Hub نبود؛ روی سرور هدف با `deploy/install-ubuntu.sh` اجرا شود.
 
 اصلاحات انجام‌شده هنگام اجرا:
 
@@ -19,6 +19,11 @@
 - ارتقای vitest به ۴ و jsdom به ۲۷ برای رفع آسیب‌پذیری‌های ابزار تست (فقط devDependencies).
 - Modal برای دسترس‌پذیری `aria-labelledby` گرفت.
 - `ruff.toml`، `playwright.config.ts`، `e2e/phase1.spec.ts` و `tsconfig.node.json` اضافه شدند.
+- **Caddyfile اجرا نمی‌شد**: بلوک سراسری `email {$ACME_EMAIL}` با مقدار خالی خطای Parse می‌داد. حذف شد (با Caddy 2.10 برای localhost، IP و دامنه اعتبارسنجی شد).
+- **خروج از سیستم گاهی کاربر را به داشبورد برمی‌گرداند**: `qc.clear()` کوئری me را از Observer جدا می‌کرد. با `resetSession` اصلاح شد.
+- پیام محدودیت درخواست (۴۲۹) فارسی و با ارقام فارسی شد؛ سقف ورود برای هر IP با `LOGIN_RATE_PER_IP` قابل تنظیم است.
+- اسکریپت نصب `deploy/install-ubuntu.sh` و فایل‌های `.dockerignore` اضافه شدند.
+- اجرای کامل با تنظیمات prod پشت Caddy واقعی (HTTPS، Cookie امن) انجام شد و ۴ تست E2E از همان مسیر سبز شد.
 
 ## تصمیم‌های اعمال‌شده (پیش‌فرض‌های سند طراحی؛ کاربر هنوز به پرسش‌های باز پاسخ نداده)
 

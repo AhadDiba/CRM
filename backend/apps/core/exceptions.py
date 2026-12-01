@@ -4,6 +4,7 @@
 """
 
 import logging
+import math
 
 from django.core.exceptions import PermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -61,6 +62,10 @@ def _is_persian(text: str) -> bool:
     return any("؀" <= ch <= "ۿ" for ch in text)
 
 
+def _fa_digits(value) -> str:
+    return str(value).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+
+
 def _payload(code: str, message: str, fields: dict | None = None) -> dict:
     return {"code": code, "message": message, "fields": fields or {}}
 
@@ -96,6 +101,12 @@ def exception_handler(exc, context):
         return response
 
     code = getattr(exc, "default_code", "invalid")
+    if isinstance(exc, exceptions.Throttled):
+        message = MESSAGES_FA["throttled"]
+        if exc.wait:
+            message = f"تعداد درخواست‌ها بیش از حد مجاز است. {_fa_digits(math.ceil(exc.wait))} ثانیه دیگر دوباره تلاش کنید."
+        response.data = _payload("throttled", message)
+        return response
     if isinstance(exc, exceptions.NotAuthenticated):
         response.status_code = status.HTTP_401_UNAUTHORIZED
         code = "not_authenticated"

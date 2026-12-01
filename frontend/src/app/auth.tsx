@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
@@ -17,6 +17,17 @@ interface AuthValue {
 const AuthContext = createContext<AuthValue | null>(null);
 export const ME_KEY = ["auth", "me"];
 
+/**
+ * داده‌های کاربر قبلی را پاک می‌کند ولی کوئری me را نگه می‌دارد.
+ * qc.clear() کوئری me را هم حذف می‌کرد و Observer این Provider به نسخه حذف‌شده متصل می‌ماند؛
+ * در نتیجه پس از خروج، کاربر قبلی در حافظه می‌ماند و صفحه ورود دوباره به داشبورد هدایت می‌کرد.
+ */
+function resetSession(qc: QueryClient, me: Me | null) {
+  qc.cancelQueries();
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] });
+  qc.setQueryData(ME_KEY, me);
+}
+
 async function fetchMe(): Promise<Me | null> {
   try {
     return await api.get<Me>("auth/me");
@@ -32,10 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginMutation = useMutation({
     mutationFn: (v: { username: string; password: string }) => api.post<Me>("auth/login", v),
-    onSuccess: (me) => {
-      qc.clear();
-      qc.setQueryData(ME_KEY, me);
-    },
+    onSuccess: (me) => resetSession(qc, me),
   });
 
   const value: AuthValue = {
@@ -51,8 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login: (username, password) => loginMutation.mutateAsync({ username, password }),
     logout: async () => {
       await api.post("auth/logout").catch(() => undefined);
-      qc.clear();
-      qc.setQueryData(ME_KEY, null);
+      resetSession(qc, null);
     },
   };
 

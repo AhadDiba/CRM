@@ -15,17 +15,21 @@
 | ۵ | بکاپ، ریستور، آپدیت، Rollback | — |
 | ۶ | نصب Windows/Ubuntu، دامنه، TLS، PWA | — |
 
-## اجرای آزمایشی (Ubuntu یا Windows با Docker Desktop)
+## نصب روی سرور Ubuntu (22.04 یا 24.04)
 
 ```bash
-cd deploy
-cp .env.example .env      # مقادیر change-me را عوض کنید
-docker compose up -d --build
-docker compose logs -f backend
+# روی کامپیوتر خودتان: کپی بسته روی سرور
+scp crm.zip root@SERVER_IP:/opt/
+# روی سرور
+ssh root@SERVER_IP
+cd /opt && apt-get install -y unzip && unzip -o crm.zip && cd crm
+sudo bash deploy/install-ubuntu.sh            # یا: sudo bash deploy/install-ubuntu.sh crm.example.com
 ```
 
-سپس `https://localhost` را باز کنید و با `CRM_ADMIN_USERNAME` و `CRM_ADMIN_PASSWORD` وارد شوید.
-اجرای دوباره `docker compose up -d` هیچ داده‌ای را پاک نمی‌کند: migrate و bootstrap هر دو Idempotent هستند.
+اسکریپت Docker را از مخزن رسمی Ubuntu نصب می‌کند، `deploy/.env` را با Secretهای تصادفی می‌سازد، سرویس‌ها را بالا می‌آورد، سلامت را بررسی می‌کند و نام کاربری و رمز اولیه مدیر را چاپ می‌کند.
+اگر سرور به Docker Hub دسترسی ندارد: `sudo DOCKER_MIRROR=https://docker.arvancloud.ir bash deploy/install-ubuntu.sh`
+
+اجرای دوباره اسکریپت یا `docker compose up -d` هیچ داده‌ای را پاک نمی‌کند: migrate و bootstrap هر دو Idempotent هستند و `.env` موجود دست نمی‌خورد.
 
 ## توسعه
 

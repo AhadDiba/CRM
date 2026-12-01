@@ -137,6 +137,7 @@ REST_FRAMEWORK = {
 # محدودیت ورود: تعداد تلاش ناموفق در بازه زمانی
 LOGIN_MAX_ATTEMPTS = env_int("LOGIN_MAX_ATTEMPTS", 5)
 LOGIN_LOCK_SECONDS = env_int("LOGIN_LOCK_SECONDS", 15 * 60)
+LOGIN_RATE_PER_IP = env("LOGIN_RATE_PER_IP", "20/min")
 
 # Super Admin اولیه (فقط اگر هیچ Super Adminی وجود نداشته باشد ساخته می‌شود)
 INITIAL_ADMIN_USERNAME = env("CRM_ADMIN_USERNAME", "")

@@ -1,8 +1,7 @@
 # CRM_DOMAIN=localhost → گواهی داخلی Caddy برای آزمایش
 # CRM_DOMAIN=crm.example.com → گواهی خودکار Let's Encrypt و تمدید خودکار
-{
-	email {$ACME_EMAIL}
-}
+# ایمیل ACME اختیاری است؛ Let's Encrypt بدون آن هم گواهی می‌دهد.
+# (مقدار خالی در بلوک سراسری email باعث خطای Caddy می‌شد.)
 
 {$CRM_DOMAIN} {
 	encode zstd gzip

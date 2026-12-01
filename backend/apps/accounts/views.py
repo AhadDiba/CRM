@@ -38,7 +38,13 @@ def _enforce_csrf(django_request) -> None:
 
 
 class LoginThrottle(AnonRateThrottle):
-    rate = "20/min"
+    """محدودیت کلی ورود برای هر IP. قفل هر نام کاربری جداگانه در services.login_user اعمال می‌شود.
+    در سازمانی که همه پشت یک IP هستند، با LOGIN_RATE_PER_IP بیشترش کنید."""
+
+    def get_rate(self):
+        from django.conf import settings
+
+        return settings.LOGIN_RATE_PER_IP
 
 
 class LoginView(APIView):

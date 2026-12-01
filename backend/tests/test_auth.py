@@ -95,3 +95,14 @@ def test_theme_is_saved(user_client, standard_user):
     assert res.status_code == 200
     standard_user.refresh_from_db()
     assert standard_user.theme == "dark"
+
+
+def test_throttled_message_is_persian_with_persian_digits():
+    from rest_framework import exceptions
+
+    from apps.core.exceptions import exception_handler
+
+    res = exception_handler(exceptions.Throttled(wait=3.2), {})
+    assert res.status_code == 429
+    assert res.data["code"] == "throttled"
+    assert "۴ ثانیه" in res.data["message"]

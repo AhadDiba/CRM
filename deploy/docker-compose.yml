@@ -13,7 +13,6 @@ services:
       - "${HTTPS_PORT:-443}:443/udp"
     environment:
       CRM_DOMAIN: ${CRM_DOMAIN:-localhost}
-      ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

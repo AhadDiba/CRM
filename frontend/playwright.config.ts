@@ -16,6 +16,7 @@ export default defineConfig({
     locale: "fa-IR",
     timezoneId: "Asia/Tehran",
     viewport: { width: 1366, height: 860 },
+    ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === "1",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     launchOptions: process.env.E2E_CHROME ? { executablePath: process.env.E2E_CHROME } : {},
