@@ -1,24 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-const ADMIN = process.env.E2E_ADMIN_USERNAME ?? "admin";
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "";
-const RUN = Date.now().toString(36);
+import { ADMIN, ADMIN_PASSWORD, createUser, login, logout, RUN } from "./helpers";
 
 test.skip(!ADMIN_PASSWORD, "E2E_ADMIN_PASSWORD تعریف نشده است.");
-
-async function login(page: Page, username: string, password: string) {
-  await page.goto("/login");
-  await page.getByLabel("نام کاربری").fill(username);
-  await page.getByLabel("رمز عبور").fill(password);
-  await page.getByRole("button", { name: "ورود" }).click();
-  await expect(page.getByRole("navigation", { name: "منوی اصلی" })).toBeVisible();
-}
-
-async function logout(page: Page) {
-  await page.locator("header button[aria-expanded]").click();
-  await page.getByRole("button", { name: "خروج" }).click();
-  await expect(page).toHaveURL(/\/login$/);
-}
 
 test("صفحه ورود راست‌به‌چپ است و رمز اشتباه پیام فارسی می‌دهد", async ({ page }) => {
   await page.goto("/");
@@ -37,16 +21,7 @@ test("مدیر کاربر می‌سازد و کاربر جدید فقط دپار
   const password = "E2e-Strong-Pass-1";
   await login(page, ADMIN, ADMIN_PASSWORD);
 
-  await page.goto("/admin/users");
-  await page.getByRole("button", { name: "کاربر جدید" }).click();
-  const dialog = page.getByRole("dialog", { name: "کاربر جدید" });
-  await dialog.getByLabel("نام", { exact: true }).fill("سارا");
-  await dialog.getByLabel("نام خانوادگی").fill("آزمون");
-  await dialog.getByLabel("نام کاربری").fill(username);
-  await dialog.getByLabel("رمز عبور").fill(password);
-  await dialog.getByLabel("مالی").check();
-  await dialog.getByRole("button", { name: "ذخیره" }).click();
-  await expect(dialog).toBeHidden();
+  await createUser(page, { username, password, first: "سارا", last: "آزمون", department: "مالی" });
   await expect(page.getByRole("cell", { name: username })).toBeVisible();
 
   // تاریخ ایجاد شمسی و با ارقام فارسی است (مثلاً ۱۴۰۵/۰۹/۱۰)

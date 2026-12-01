@@ -7,7 +7,8 @@ import { AnnouncementCard } from "@/features/announcements/AnnouncementCard";
 import { api, errorMessage } from "@/lib/api";
 import { formatRelative } from "@/lib/date";
 import { formatNumber } from "@/lib/digits";
-import type { Dashboard } from "@/lib/types";
+import { TaskRow } from "@/features/tasks/shared";
+import type { Dashboard, TaskSummary } from "@/lib/types";
 
 export function DashboardPage() {
   const { me } = useAuth();
@@ -30,6 +31,7 @@ export function DashboardPage() {
               <Stat label="اعلان‌های فعال" value={data.stats.announcements_active} />
             </div>
           )}
+          {data.tasks && <TaskSection tasks={data.tasks} />}
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="p-5 lg:col-span-2">
               <h2 className="mb-4 font-semibold">اعلانات</h2>
@@ -86,14 +88,57 @@ export function DashboardPage() {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: number; sub?: string }) {
+function TaskSection({ tasks }: { tasks: TaskSummary }) {
+  const open = tasks.by_status.new + tasks.by_status.in_progress + tasks.by_status.returned;
   return (
-    <Card className="p-4">
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat label="تسک‌های باز" value={open} to="/tasks?open=true" />
+        <Stat label="منتظر تأیید" value={tasks.by_status.done_by_user} to="/tasks?status=done_by_user" />
+        <Stat label="عقب‌افتاده" value={tasks.overdue} to="/tasks?overdue=true" danger={tasks.overdue > 0} />
+        <Stat label="تأییدشده" value={tasks.by_status.approved} to="/tasks?status=approved" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-semibold">کارهای من</h2>
+            <Link to="/tasks?assignee=me&open=true" className="text-sm text-brand-600 hover:underline">
+              همه ({formatNumber(tasks.mine_count)})
+            </Link>
+          </div>
+          {tasks.mine.length === 0 ? (
+            <EmptyState title="کار بازی برای شما وجود ندارد" />
+          ) : (
+            <div className="-mx-3">{tasks.mine.map((t) => <TaskRow key={t.id} task={t} />)}</div>
+          )}
+        </Card>
+        {tasks.awaiting_approval && (
+          <Card className="p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-semibold">منتظر تأیید شما</h2>
+              <Link to="/tasks?status=done_by_user" className="text-sm text-brand-600 hover:underline">همه</Link>
+            </div>
+            {tasks.awaiting_approval.length === 0 ? (
+              <EmptyState title="تسکی منتظر تأیید نیست" />
+            ) : (
+              <div className="-mx-3">{tasks.awaiting_approval.map((t) => <TaskRow key={t.id} task={t} />)}</div>
+            )}
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, sub, to, danger }: { label: string; value: number; sub?: string; to?: string; danger?: boolean }) {
+  const content = (
+    <Card className="h-full p-4 transition-colors hover:border-brand-500/50">
       <p className="text-sm text-zinc-500">{label}</p>
-      <p className="mt-2 text-2xl font-bold">{formatNumber(value)}</p>
+      <p className={danger ? "mt-2 text-2xl font-bold text-red-600 dark:text-red-400" : "mt-2 text-2xl font-bold"}>{formatNumber(value)}</p>
       {sub && <p className="mt-1 text-xs text-zinc-400">{sub}</p>}
     </Card>
   );
+  return to ? <Link to={to}>{content}</Link> : content;
 }
 
 function DashboardSkeleton() {

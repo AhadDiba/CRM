@@ -171,20 +171,29 @@ class UserActivationView(APIView):
 
 
 class UserPerformanceView(APIView):
-    """خلاصه عملکرد کاربر. شاخص‌های تسک در مرحله ۲ به این پاسخ اضافه می‌شوند."""
+    """خلاصه عملکرد کاربر: ورودها و شاخص‌های تسک‌هایی که مسئول آن‌هاست."""
 
     permission_classes = [IsAuthenticated, require("report.view")]
 
     def get(self, request, pk):
         from apps.audit.models import AuditLog
+        from apps.tasks.models import Task, TaskReport
+        from apps.tasks.selectors import overdue_q, responsible_for
 
         user = get_object_or_404(users_list(), pk=pk)
+        tasks = Task.objects.filter(archived_at__isnull=True).filter(
+            pk__in=Task.objects.filter(responsible_for(user.pk)).values("pk")
+        )
         return Response(
             {
                 "user": UserListSerializer(user).data,
                 "login_count_30d": AuditLog.objects.filter(
                     actor=user, action="auth.login", created_at__gte=_days_ago(30)
                 ).count(),
+                "tasks_open": tasks.exclude(status=Task.Status.APPROVED).count(),
+                "tasks_approved": tasks.filter(status=Task.Status.APPROVED).count(),
+                "tasks_overdue": tasks.filter(overdue_q()).count(),
+                "reports_30d": TaskReport.objects.filter(author=user, created_at__gte=_days_ago(30)).count(),
             }
         )
 

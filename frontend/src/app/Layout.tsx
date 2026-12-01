@@ -23,6 +23,7 @@ const icon = (d: string) => (
 
 const MAIN_NAV: NavItem[] = [
   { to: "/", label: "داشبورد", icon: icon("M3 12l9-8 9 8M5 10v10h14V10") },
+  { to: "/tasks", label: "تسک‌ها", icon: icon("M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"), perm: "task.view" },
 ];
 
 const ADMIN_NAV: NavItem[] = [
@@ -57,7 +58,7 @@ export function Layout() {
         <img src="/icon.svg" alt="" className="size-7" />
         {!collapsed && <span className="font-bold">سامانه سازمان</span>}
       </div>
-      <NavGroup items={MAIN_NAV} collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
+      <NavGroup items={MAIN_NAV.filter((i) => !i.perm || can(i.perm))} collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
       {departmentNav.length > 0 && (
         <NavGroup title="دپارتمان‌های من" items={departmentNav} collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
       )}

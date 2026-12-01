@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -89,7 +90,7 @@ class DepartmentMembersView(APIView):
 
 
 class DepartmentActivityView(APIView):
-    """فعالیت‌های اخیر دپارتمان. در مرحله ۲ رویدادهای تسک هم به این فهرست اضافه می‌شوند."""
+    """فعالیت‌های اخیر دپارتمان: رویدادهای خود دپارتمان و تسک‌های آن."""
 
     permission_classes = [IsAuthenticated, require("department.view")]
 
@@ -97,7 +98,10 @@ class DepartmentActivityView(APIView):
         dept = get_object_or_404(departments_visible_to(request.user), pk=pk)
         logs = (
             AuditLog.objects.select_related("actor")
-            .filter(target_type="departments.department", target_id=str(dept.pk))[:20]
+            .filter(
+                Q(target_type="departments.department", target_id=str(dept.pk))
+                | Q(target_type="tasks.task", metadata__department_id=dept.pk)
+            )[:20]
         )
         return Response(
             [

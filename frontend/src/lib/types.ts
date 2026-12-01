@@ -96,4 +96,102 @@ export interface Dashboard {
     announcements_active: number;
   };
   recent_activity?: AuditEntry[];
+  tasks?: TaskSummary;
+}
+
+/* ------------------------------------------------------------------ تسک */
+
+export type TaskStatus = "new" | "in_progress" | "done_by_user" | "approved" | "returned";
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
+export type AssignmentType = "department" | "users";
+
+export interface Person {
+  id: number;
+  full_name: string;
+}
+
+export interface Task {
+  id: number;
+  title: string;
+  description: string;
+  department: { id: number; name: string };
+  assignment_type: AssignmentType;
+  assignees: Person[];
+  priority: TaskPriority;
+  priority_label: string;
+  status: TaskStatus;
+  status_label: string;
+  due_at: string | null;
+  is_overdue: boolean;
+  progress: number;
+  created_by: Person;
+  approved_by: Person | null;
+  approved_at: string | null;
+  report_count: number;
+  attachment_count: number;
+  last_report: { body: string; author_name: string; created_at: string } | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaskDetail extends Task {
+  permissions: {
+    transitions: TaskStatus[];
+    can_edit: boolean;
+    can_archive: boolean;
+    can_report: boolean;
+    can_attach: boolean;
+    can_update_progress: boolean;
+  };
+}
+
+export interface TaskAttachment {
+  id: number;
+  report_id: number | null;
+  original_name: string;
+  mime: string;
+  size: number;
+  uploaded_by: Person;
+  created_at: string;
+  download_url: string;
+}
+
+export interface TaskReport {
+  id: number;
+  body: string;
+  author: Person;
+  created_at: string;
+  attachments: TaskAttachment[];
+}
+
+export interface TaskHistoryEntry {
+  id: number;
+  from_status: TaskStatus | "";
+  from_label: string;
+  to_status: TaskStatus;
+  to_label: string;
+  changed_by: Person;
+  note: string;
+  created_at: string;
+}
+
+export interface Option<T extends string = string> {
+  value: T;
+  label: string;
+}
+
+export interface TaskMeta {
+  statuses: Option<TaskStatus>[];
+  priorities: Option<TaskPriority>[];
+  assignment_types: Option<AssignmentType>[];
+  max_upload_mb: number;
+  allowed_extensions: string[];
+}
+
+export interface TaskSummary {
+  by_status: Record<TaskStatus, number>;
+  overdue: number;
+  mine: Task[];
+  mine_count: number;
+  awaiting_approval?: Task[];
 }

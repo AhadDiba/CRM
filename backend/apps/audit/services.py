@@ -24,6 +24,13 @@ class Actions:
     ANNOUNCEMENT_CREATED = "announcement.created"
     ANNOUNCEMENT_UPDATED = "announcement.updated"
     ANNOUNCEMENT_DELETED = "announcement.deleted"
+    TASK_CREATED = "task.created"
+    TASK_UPDATED = "task.updated"
+    TASK_STATUS_CHANGED = "task.status_changed"
+    TASK_PROGRESS_UPDATED = "task.progress_updated"
+    TASK_REPORTED = "task.reported"
+    TASK_ATTACHMENT_ADDED = "task.attachment_added"
+    TASK_ARCHIVED = "task.archived"
 
 
 ACTION_LABELS_FA = {
@@ -43,6 +50,13 @@ ACTION_LABELS_FA = {
     Actions.ANNOUNCEMENT_CREATED: "ایجاد اعلان عمومی",
     Actions.ANNOUNCEMENT_UPDATED: "ویرایش اعلان عمومی",
     Actions.ANNOUNCEMENT_DELETED: "حذف اعلان عمومی",
+    Actions.TASK_CREATED: "ایجاد تسک",
+    Actions.TASK_UPDATED: "ویرایش تسک",
+    Actions.TASK_STATUS_CHANGED: "تغییر وضعیت تسک",
+    Actions.TASK_PROGRESS_UPDATED: "به‌روزرسانی پیشرفت تسک",
+    Actions.TASK_REPORTED: "ثبت گزارش کار",
+    Actions.TASK_ATTACHMENT_ADDED: "افزودن پیوست به تسک",
+    Actions.TASK_ARCHIVED: "بایگانی تسک",
 }
 
 

@@ -6,6 +6,7 @@ import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
 
@@ -124,6 +125,22 @@ export function Checkbox({ label, checked, onChange }: { label: string; checked:
     </label>
   );
 }
+
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
+  { className, ...rest },
+  ref,
+) {
+  return (
+    <select
+      ref={ref}
+      className={cn(
+        "h-10 rounded-lg border border-zinc-300 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900",
+        className,
+      )}
+      {...rest}
+    />
+  );
+});
 
 /* ------------------------------------------------------------------ Display */
 

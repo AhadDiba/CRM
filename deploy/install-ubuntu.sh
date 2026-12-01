@@ -7,11 +7,9 @@ set -euo pipefail
 
 DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DEPLOY_DIR"
-
-say() { printf '\n==> %s\n' "$*"; }
-fail() { printf '\n[خطا] %s\n' "$*" >&2; exit 1; }
-
-[ "$(id -u)" -eq 0 ] || fail "اسکریپت را با sudo اجرا کنید."
+# shellcheck source=deploy/_common.sh
+. "$DEPLOY_DIR/_common.sh"
+require_root
 . /etc/os-release
 [ "${ID:-}" = "ubuntu" ] || fail "این اسکریپت فقط برای Ubuntu است (سیستم فعلی: ${PRETTY_NAME:-نامشخص})."
 
@@ -53,6 +51,7 @@ if [ ! -f .env ]; then
 else
   echo "فایل .env از قبل وجود دارد؛ تغییری داده نشد."
 fi
+env_set CRM_VERSION "$(cat "$DEPLOY_DIR/../VERSION")" .env
 
 say "۳/۵ دریافت Imageها و ساخت (چند دقیقه طول می‌کشد)"
 if ! docker compose pull db redis; then
@@ -62,19 +61,16 @@ fi
 docker compose up -d --build
 
 say "۴/۵ انتظار برای آماده شدن سرویس‌ها"
-for i in $(seq 1 60); do
-  if curl -fsSk --max-time 5 --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/api/v1/health" >/tmp/crm-health 2>/dev/null; then
-    break
-  fi
-  [ "$i" -eq 60 ] && { docker compose ps; docker compose logs --tail=80 backend; fail "سرویس پس از ۵ دقیقه آماده نشد. کل خروجی را بفرستید."; }
-  sleep 5
-done
+if ! wait_healthy "$(dirname "$DEPLOY_DIR")" 300; then
+  docker compose ps; docker compose logs --tail=80 backend
+  fail "سرویس پس از ۵ دقیقه آماده نشد. کل خروجی را بفرستید."
+fi
 
-say "۵/۵ بررسی سلامت"
-cat /tmp/crm-health; echo
+say "۵/۵ وضعیت سرویس‌ها"
 docker compose ps
 
-printf '\n✅ نصب کامل شد.\nآدرس: https://%s\nنام کاربری مدیر: %s\n%s\n' \
+printf '\n✅ نصب نسخه %s کامل شد.\n' "$(cat ../VERSION)"
+printf 'آدرس: https://%s\nنام کاربری مدیر: %s\n%s\n' \
   "$DOMAIN" "$(grep '^CRM_ADMIN_USERNAME=' .env | cut -d= -f2)" "$ADMIN_PASSWORD_NOTE"
 case "$DOMAIN" in
   *[a-zA-Z]*) ;;

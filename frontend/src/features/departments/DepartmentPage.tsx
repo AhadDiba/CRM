@@ -1,17 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from "@/components/ui";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, type Paginated } from "@/lib/api";
 import { formatRelative } from "@/lib/date";
 import { formatNumber } from "@/lib/digits";
-import type { ActivityEntry, Department, Member } from "@/lib/types";
+import { TaskCard } from "@/features/tasks/shared";
+import type { ActivityEntry, Department, Member, Task } from "@/lib/types";
 
-/** صفحه دپارتمان. بخش وظایف و فیلتر تسک در مرحله ۲ به این صفحه اضافه می‌شود. */
+/** صفحه دپارتمان: تسک‌های باز، اعضا و فعالیت اخیر. */
 export function DepartmentPage() {
   const { id } = useParams();
   const dept = useQuery({ queryKey: ["department", id], queryFn: () => api.get<Department>(`departments/${id}`) });
   const members = useQuery({ queryKey: ["department", id, "members"], queryFn: () => api.get<Member[]>(`departments/${id}/members`), enabled: dept.isSuccess });
+  const tasks = useQuery({
+    queryKey: ["tasks", "department", id],
+    queryFn: () => api.get<Paginated<Task>>("tasks", { department: id, open: "true", ordering: "due_at", page_size: 6 }),
+    enabled: dept.isSuccess,
+  });
   const activity = useQuery({ queryKey: ["department", id, "activity"], queryFn: () => api.get<ActivityEntry[]>(`departments/${id}/activity`), enabled: dept.isSuccess });
 
   if (dept.isLoading) return <Skeleton className="h-40" />;
@@ -21,6 +27,17 @@ export function DepartmentPage() {
   return (
     <div>
       <PageHeader title={dept.data.name} description={dept.data.description || `${formatNumber(dept.data.member_count)} عضو فعال`} />
+      <Card className="mb-6 p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-semibold">تسک‌های باز {tasks.data ? `(${formatNumber(tasks.data.count)})` : ""}</h2>
+          <Link to={`/tasks?department=${id}`} className="text-sm text-brand-600 hover:underline">همه تسک‌های دپارتمان</Link>
+        </div>
+        {tasks.isLoading && <Skeleton className="h-40" />}
+        {tasks.data?.results.length === 0 && <EmptyState title="تسک بازی در این دپارتمان نیست" />}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {tasks.data?.results.map((t) => <TaskCard key={t.id} task={t} />)}
+        </div>
+      </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
           <h2 className="mb-4 font-semibold">اعضا</h2>
