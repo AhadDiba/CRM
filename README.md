@@ -4,6 +4,8 @@
 
 سند طراحی کامل: https://claude.ai/artifact/3Q7nC2wLxEU5VRKyXdx3e5
 
+**راهنمای نصب Ubuntu و Windows: [INSTALL.md](INSTALL.md)**
+
 ## وضعیت
 
 | مرحله | محتوا | وضعیت |
