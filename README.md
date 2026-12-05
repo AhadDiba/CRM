@@ -4,7 +4,13 @@
 
 سند طراحی کامل: https://claude.ai/artifact/3Q7nC2wLxEU5VRKyXdx3e5
 
-**راهنمای نصب Ubuntu و Windows: [INSTALL.md](INSTALL.md)**
+**نصب یا آپدیت با یک دستور** (Ubuntu 22.04/24.04 یا Ubuntu داخل WSL ویندوز):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AhadDiba/CRM/main/install.sh | sudo bash
+```
+
+راهنمای کامل نصب Ubuntu و Windows: [INSTALL.md](INSTALL.md)
 
 ## وضعیت
 

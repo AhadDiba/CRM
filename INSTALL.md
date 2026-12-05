@@ -1,6 +1,6 @@
 # راهنمای نصب CRM سازمانی — Ubuntu و Windows
 
-نسخه 0.2.0 · نسخه آنلاین و قابل ویرایش این راهنما: https://claude.ai/artifact/SWECRwmRRfaXtQvd8zvTYK
+نسخه 0.2.1 · نسخه آنلاین و قابل ویرایش این راهنما: https://claude.ai/artifact/SWECRwmRRfaXtQvd8zvTYK
 
 ## پیش از شروع
 
@@ -16,7 +16,19 @@
 
 **لازم دارید:** فایل `crm.zip`، دسترسی مدیر (root یا Administrator)، اینترنت روی سرور فقط برای نصب و آپدیت، و اختیاری یک دامنه (مثلاً `crm.company.ir`) برای گواهی HTTPS معتبر. بدون دامنه با IP کار می‌کند ولی مرورگر هشدار امنیتی نشان می‌دهد.
 
-## نصب روی Ubuntu
+## نصب سریع با یک دستور (از GitHub)
+
+روی Ubuntu 22.04/24.04 (یا Ubuntu داخل WSL ویندوز) با کاربر root یا sudo:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AhadDiba/CRM/main/install.sh | sudo bash
+```
+
+با دامنه یا IP مشخص: `... | sudo bash -s -- crm.company.ir`. سرور داخل ایران با میرور Docker: `... | sudo DOCKER_MIRROR=https://docker.arvancloud.ir bash`.
+
+اسکریپت آخرین نسخه را از GitHub دانلود می‌کند، در `/opt/crm` قرار می‌دهد و همان نصب بخش بعد را اجرا می‌کند. **اجرای دوباره همین دستور روی سیستمی که نصب است، آن را آپدیت می‌کند** (با بکاپ و برگشت خودکار). برای این روش مخزن GitHub باید Public باشد؛ در غیر این صورت از روش فایل zip در بخش بعد استفاده کنید.
+
+## نصب روی Ubuntu (با فایل zip، بدون GitHub)
 
 کل نصب با یک اسکریپت انجام می‌شود (۵ تا ۱۰ دقیقه): Docker را نصب می‌کند، رمزها را تصادفی می‌سازد، سیستم را بالا می‌آورد و آدرس و رمز مدیر را نشان می‌دهد.
 
@@ -94,11 +106,12 @@ cd /opt/crm/deploy && sudo docker compose up -d
 
 ## آپدیت، بکاپ و برگشت
 
-فایل `crm.zip` جدید را در `/opt/` بگذارید و اجرا کنید. قبل از هر تغییری بکاپ کامل گرفته می‌شود و اگر نسخه جدید سالم بالا نیاید، سیستم خودکار به نسخه و دیتابیس قبلی برمی‌گردد.
+**از GitHub:** همان دستور نصب سریع را دوباره اجرا کنید. **با فایل zip:** فایل `crm.zip` جدید را در `/opt/` بگذارید و اجرا کنید. قبل از هر تغییری بکاپ کامل گرفته می‌شود و اگر نسخه جدید سالم بالا نیاید، سیستم خودکار به نسخه و دیتابیس قبلی برمی‌گردد.
 
 | کار | دستور |
 | --- | --- |
-| آپدیت | `sudo bash /opt/crm/deploy/update.sh /opt/crm.zip` |
+| آپدیت از GitHub | `curl -fsSL https://raw.githubusercontent.com/AhadDiba/CRM/main/install.sh \| sudo bash` |
+| آپدیت با فایل zip | `sudo bash /opt/crm/deploy/update.sh /opt/crm.zip` |
 | بکاپ دستی | `sudo bash /opt/crm/deploy/backup.sh` |
 | فهرست بکاپ‌ها | `sudo bash /opt/crm/deploy/rollback.sh` |
 | برگشت به یک بکاپ | `sudo bash /opt/crm/deploy/rollback.sh /opt/crm-backups/<نام پوشه>` |
