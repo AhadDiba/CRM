@@ -1,93 +1,83 @@
 # CRM سازمانی فارسی
 
-سامانه مدیریت سازمان: Django + DRF در Backend، React + TypeScript + Vite + Tailwind در Frontend، PostgreSQL، Redis و Caddy، همه با Docker Compose.
+سامانه داخلی مدیریت کار برای سازمان: کاربران و نقش‌ها، دپارتمان‌ها، تسک با گزارش کار و تأیید یا برگشت، پیوست، اعلانات و Audit Log. رابط کاربری کاملاً فارسی و راست‌به‌چپ است، با تاریخ شمسی و تم تاریک.
 
-سند طراحی کامل: https://claude.ai/artifact/3Q7nC2wLxEU5VRKyXdx3e5
+## نصب
 
-**نصب یا آپدیت با یک دستور** (Ubuntu 22.04/24.04 یا Ubuntu داخل WSL ویندوز):
+روی **Ubuntu 22.04 یا 24.04**، با کاربر root یا sudo:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/AhadDiba/CRM/main/install.sh | sudo bash
 ```
 
-راهنمای کامل نصب Ubuntu و Windows: [INSTALL.md](INSTALL.md)
+نصب‌کننده این پرسش‌ها را می‌پرسد:
 
-## وضعیت
+1. **از دامنه استفاده می‌کنید؟**
+   - **بله:** دامنه (مثلاً `crm.company.ir`)، پورت HTTPS (پیش‌فرض 443) و ایمیل اختیاری را می‌پرسد. گواهی رایگان Let's Encrypt خودکار گرفته و تمدید می‌شود. رکورد DNS دامنه باید به سرور اشاره کند و پورت 80 باز باشد. اگر گرفتن گواهی شکست بخورد، برنامه با گواهی موقت بالا می‌آید و بعداً با `sudo crm reconfigure` دوباره تلاش می‌کنید.
+   - **خیر:** فقط پورت را می‌پرسد (پیش‌فرض 80). برنامه روی `http://IP-سرور:پورت` اجرا می‌شود.
+2. **نام کاربری و رمز مدیر کل.** اگر رمز را خالی بگذارید، رمز تصادفی ساخته و یک بار نمایش داده می‌شود.
 
-| مرحله | محتوا | وضعیت |
-| --- | --- | --- |
-| ۱ | ساختار، احراز هویت، کاربران، دپارتمان‌ها، مجوزها، داشبورد، اعلانات، Audit Log | ✅ تست‌شده |
-| ۲ | تسک، گزارش کار، تأیید/برگشت، پیوست، آپدیت محلی | ✅ تست‌شده (۵۸ pytest، ۱۰ Vitest، ۵ Playwright، تست آپدیت و برگشت) |
-| ۳ | چت، اعلان لحظه‌ای، WebSocket | — |
-| ۴ | گزارش‌گیری، نمودار، Excel/CSV | — |
-| ۵ | بکاپ، ریستور، آپدیت، Rollback | — |
-| ۶ | نصب Windows/Ubuntu، دامنه، TLS، PWA | — |
+نصب حدود ۵ تا ۱۰ دقیقه طول می‌کشد و در پایان آدرس برنامه را نشان می‌دهد. اجرای دوباره همین دستور روی سروری که برنامه را دارد، آن را به آخرین نسخه آپدیت می‌کند.
 
-## نصب روی سرور Ubuntu (22.04 یا 24.04)
+**حداقل سخت‌افزار:** ۲ هسته، ۴ گیگابایت رم، ۱۰ گیگابایت فضای خالی. برای ۵۰۰ کاربر: ۴ هسته و ۸ گیگابایت رم.
 
-```bash
-# روی کامپیوتر خودتان: کپی بسته روی سرور
-scp crm.zip root@SERVER_IP:/opt/
-# روی سرور
-ssh root@SERVER_IP
-cd /opt && apt-get install -y unzip && unzip -o crm.zip && cd crm
-sudo bash deploy/install-ubuntu.sh            # یا: sudo bash deploy/install-ubuntu.sh crm.example.com
-```
+**ویندوز:** داخل Ubuntu روی WSL همین دستور را اجرا کنید (`wsl --install -d Ubuntu-24.04` در PowerShell مدیر). اگر systemd در WSL خاموش باشد، نصب‌کننده روش روشن کردنش را نشان می‌دهد.
 
-اسکریپت Docker را از مخزن رسمی Ubuntu نصب می‌کند، `deploy/.env` را با Secretهای تصادفی می‌سازد، سرویس‌ها را بالا می‌آورد، سلامت را بررسی می‌کند و نام کاربری و رمز اولیه مدیر را چاپ می‌کند.
-اگر سرور به Docker Hub دسترسی ندارد: `sudo DOCKER_MIRROR=https://docker.arvancloud.ir bash deploy/install-ubuntu.sh`
+### نصب بدون پرسش
 
-اجرای دوباره اسکریپت یا `docker compose up -d` هیچ داده‌ای را پاک نمی‌کند: migrate و bootstrap هر دو Idempotent هستند و `.env` موجود دست نمی‌خورد.
-
-## آپدیت (بدون GitHub، فقط با یک فایل)
+همه پرسش‌ها را می‌توان با متغیر داد:
 
 ```bash
-scp crm.zip root@SERVER_IP:/opt/                          # روی کامپیوتر خودتان
-sudo bash /opt/crm/deploy/update.sh /opt/crm.zip          # روی سرور
+curl -fsSL https://raw.githubusercontent.com/AhadDiba/CRM/main/install.sh \
+  | sudo CRM_NONINTERACTIVE=1 CRM_DOMAIN=crm.company.ir CRM_EMAIL=it@company.ir CRM_ADMIN_PASSWORD='...' bash
 ```
 
-1. بسته بررسی می‌شود (zip سالم، ساختار درست، نسخه جدیدتر از نسخه فعلی).
-2. بکاپ کامل گرفته می‌شود (دیتابیس، فایل‌های پیوست، کد و تنظیمات) در `/opt/crm-backups`. ۱۰ بکاپ آخر نگه داشته می‌شود.
-3. نسخه جدید ساخته می‌شود، در حالی که نسخه فعلی هنوز کار می‌کند. اگر ساخت خطا بدهد، هیچ تغییری روی سیستم انجام نمی‌شود.
-4. نسخه جدید جایگزین می‌شود و Migrationها اجرا می‌شوند. `deploy/.env` (رمزها و دامنه) دست نمی‌خورد.
-5. سلامت سیستم بررسی می‌شود. اگر سیستم سالم بالا نیاید، **کد و دیتابیس خودکار به حالت قبل برمی‌گردند**.
-
-| کار | دستور |
+| متغیر | کاربرد |
 | --- | --- |
-| بکاپ دستی | `sudo bash /opt/crm/deploy/backup.sh` |
-| فهرست بکاپ‌ها | `sudo bash /opt/crm/deploy/rollback.sh` |
-| برگشت به یک بکاپ | `sudo bash /opt/crm/deploy/rollback.sh /opt/crm-backups/<پوشه>` |
-| نسخه فعلی | `cat /opt/crm/VERSION` یا `/api/v1/health` |
+| `CRM_DOMAIN` | دامنه. اگر داده نشود، حالت بدون دامنه انتخاب می‌شود |
+| `CRM_PORT` / `CRM_HTTPS_PORT` | پورت حالت بدون دامنه / پورت HTTPS حالت دامنه |
+| `CRM_EMAIL` | ایمیل Let's Encrypt |
+| `CRM_ADMIN_USERNAME` / `CRM_ADMIN_PASSWORD` | حساب مدیر کل |
+| `CRM_REF` | شاخه یا تگ GitHub (پیش‌فرض `main`) |
+| `PIP_INDEX_URL` / `npm_config_registry` | میرور PyPI و npm، اگر سرور به مخازن اصلی دسترسی ندارد |
 
-آپدیت به اینترنت سرور نیاز دارد (Docker Hub، pip، npm). آپدیت کاملاً آفلاین با Imageهای از پیش ساخته‌شده در مرحله ۵ اضافه می‌شود.
+## مدیریت
+
+| دستور | کار |
+| --- | --- |
+| `sudo crm status` | وضعیت سرویس‌ها، نسخه و آدرس |
+| `sudo crm update` | آپدیت به آخرین نسخه: ساخت نسخه جدید در کنار نسخه فعلی، بکاپ کامل، Migration و بررسی سلامت. اگر نسخه جدید سالم بالا نیاید، کد و دیتابیس خودکار به حالت قبل برمی‌گردند |
+| `sudo crm backup` | بکاپ دستی: دیتابیس، فایل‌های پیوست، تنظیمات و کد همان نسخه |
+| `sudo crm rollback` | فهرست بکاپ‌ها. `sudo crm rollback <مسیر بکاپ>` همه‌چیز را به آن بکاپ برمی‌گرداند |
+| `sudo crm reconfigure` | تغییر دامنه یا پورت، یا تلاش دوباره برای گرفتن گواهی |
+| `sudo crm restart` | راه‌اندازی دوباره |
+| `sudo crm logs` | لاگ برنامه (`-f` برای دنبال کردن) |
+
+بکاپ‌ها در `/var/backups/crm` نگه داشته می‌شوند (۱۰ تای آخر). آن‌ها را مرتب به جای دیگری کپی کنید.
+
+### اجزا و مسیرها
+
+| جزء | جزئیات |
+| --- | --- |
+| برنامه | `/opt/crm/current` (لینک به نسخه فعال در `/opt/crm/releases`)، سرویس systemd `crm-backend` با کاربر `crm` |
+| تنظیمات | `/etc/crm/crm.env` (رمزها و تنظیمات؛ فقط root و کاربر crm) |
+| فایل‌های پیوست | `/var/lib/crm/media` |
+| وب‌سرور | Nginx: `/etc/nginx/sites-available/crm` |
+| دیتابیس و کش | PostgreSQL و Redis از مخزن رسمی Ubuntu |
+| لاگ نصب | `/var/log/crm-install.log` |
 
 ## توسعه
 
 ```bash
-# Backend
-cd backend
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements/dev.txt
-pytest
+# Backend (Python 3.10 به بالا، PostgreSQL و Redis محلی یا تنظیمات تست با SQLite)
+cd backend && pip install -r requirements/dev.txt
+pytest && ruff check .
 
-# Frontend
-cd frontend
-npm install
-npm run dev        # http://localhost:5173 ، درخواست‌های /api به localhost:8000 می‌روند
-npm test
-npm run typecheck
-npm run build
+# Frontend (Node 20 به بالا)
+cd frontend && npm ci
+npm run typecheck && npm test && npm run build
+npm run dev   # روی 5173، درخواست‌های /api به Backend روی 8000 می‌رود
 
-# تست End-to-End (Backend روی 8000 و `npm run dev` در حال اجرا، پس از `manage.py bootstrap`)
-npx playwright install chromium   # یک‌بار؛ یا E2E_CHROME=/usr/bin/google-chrome
-E2E_ADMIN_PASSWORD='...' npm run e2e
+# End-to-End روی یک نصب در حال اجرا
+E2E_BASE_URL=http://SERVER E2E_ADMIN_PASSWORD='...' npm run e2e
 ```
-
-Lint Backend: `ruff check .` (قواعد در `backend/ruff.toml`).
-
-## اصول
-
-- تمام رابط کاربری فارسی و RTL؛ تاریخ در UI شمسی و در دیتابیس UTC.
-- همه مجوزها در Backend بررسی می‌شوند (`apps/accounts/access.py`)؛ Frontend فقط نمایش را تنظیم می‌کند.
-- Secretها فقط در `deploy/.env` (خارج از Git).
-- رویدادهای مهم در `audit_logs` ثبت می‌شوند و این جدول قابل ویرایش یا حذف نیست؛ رمز و توکن هرگز در آن یا در لاگ ذخیره نمی‌شود.

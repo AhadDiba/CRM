@@ -8,7 +8,7 @@ _MISSING = object()
 
 
 def _read(name: str) -> str | None:
-    # پشتیبانی از Docker Secrets: اگر NAME_FILE تعریف شده باشد، مقدار از فایل خوانده می‌شود
+    # اگر NAME_FILE تعریف شده باشد، مقدار از آن فایل خوانده می‌شود
     file_path = os.environ.get(f"{name}_FILE")
     if file_path:
         with open(file_path, encoding="utf-8") as fh:

@@ -63,7 +63,7 @@ ACTION_LABELS_FA = {
 def _client_ip(request) -> str | None:
     if request is None:
         return None
-    # Caddy آدرس واقعی را در X-Forwarded-For می‌گذارد؛ فقط اولین مقدار معتبر است
+    # Nginx آدرس واقعی کاربر را در X-Forwarded-For می‌گذارد (مقدار ارسالی کاربر بازنویسی می‌شود)
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
     ip = forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR")
     return ip or None

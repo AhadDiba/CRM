@@ -354,7 +354,7 @@ function AttachmentList({ items, compact }: { items: TaskAttachment[]; compact?:
   );
 }
 
-/** بارگذاری تک‌تک فایل‌ها تا محدودیت حجم هر درخواست (۲۵ مگابایت در Caddy) رعایت شود. */
+/** بارگذاری تک‌تک فایل‌ها تا محدودیت حجم هر درخواست (۲۵ مگابایت در Nginx) رعایت شود. */
 async function uploadFiles(taskId: string, files: File[], reportId?: number): Promise<string[]> {
   const failed: string[] = [];
   for (const file of files) {

@@ -57,14 +57,14 @@ DATABASES = {
         "NAME": env("POSTGRES_DB", "crm"),
         "USER": env("POSTGRES_USER", "crm"),
         "PASSWORD": env("POSTGRES_PASSWORD", required=True),
-        "HOST": env("POSTGRES_HOST", "db"),
+        "HOST": env("POSTGRES_HOST", "127.0.0.1"),
         "PORT": env_int("POSTGRES_PORT", 5432),
         "CONN_MAX_AGE": 60,
         "ATOMIC_REQUESTS": False,
     }
 }
 
-REDIS_URL = env("REDIS_URL", "redis://redis:6379/0")
+REDIS_URL = env("REDIS_URL", "redis://127.0.0.1:6379/0")
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
