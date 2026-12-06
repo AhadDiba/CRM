@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
+import logoFull from "@/assets/logo-full.png";
+
 import { FullPageSpinner, useAuth } from "@/app/auth";
 import { Button, Card, Field, Input } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
@@ -41,7 +43,13 @@ export function LoginPage() {
     <div className="flex min-h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-sm p-8">
         <div className="mb-8 text-center">
-          <img src="/icon.svg" alt="" className="mx-auto mb-4 size-12" />
+          <img
+            src={logoFull}
+            alt="حفاظت الکترونیک عرفان"
+            width={420}
+            height={527}
+            className="mx-auto mb-5 h-auto w-40 rounded-xl bg-white p-2"
+          />
           <h1 className="text-xl font-bold">ورود به سامانه</h1>
           <p className="mt-1 text-sm text-zinc-500">برای ادامه نام کاربری و رمز عبور خود را وارد کنید.</p>
         </div>

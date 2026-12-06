@@ -500,6 +500,18 @@ EOF
         proxy_read_timeout 1h;
     }
 
+    location = /manifest.webmanifest {
+        include $NGINX_HEADERS;
+        types { }
+        default_type application/manifest+json;
+        add_header Cache-Control "no-cache";
+    }
+
+    location = /sw.js {
+        include $NGINX_HEADERS;
+        add_header Cache-Control "no-cache, no-store";
+    }
+
     location /assets/ {
         include $NGINX_HEADERS;
         add_header Cache-Control "public, max-age=31536000, immutable";

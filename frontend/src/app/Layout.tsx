@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
+import logoMark from "@/assets/logo-mark.png";
+import { Modal } from "@/components/ui";
 import { useChatUnread } from "@/features/chat/ChatPage";
 import { api } from "@/lib/api";
 
@@ -10,6 +12,7 @@ import { toFaDigits } from "@/lib/digits";
 import type { Me, Theme } from "@/lib/types";
 
 import { ME_KEY, useAuth } from "./auth";
+import { useOnline, usePwaInstall } from "./pwa";
 import { saveTheme } from "./theme";
 
 interface NavItem {
@@ -42,6 +45,7 @@ export function Layout() {
   const { me, can } = useAuth();
   const location = useLocation();
   const fullBleed = location.pathname.startsWith("/chat");
+  const online = useOnline();
   const isManager = can("task.approve");
   const chatEnabled = can("chat.with_users") || can("chat.with_admin");
   const unread = useChatUnread(!!me && chatEnabled).data?.unread ?? 0;
@@ -71,8 +75,8 @@ export function Layout() {
   const sidebar = (
     <nav className="flex h-full flex-col gap-6 overflow-y-auto p-3" aria-label="منوی اصلی">
       <div className="flex h-10 items-center gap-2 px-2">
-        <img src="/icon.svg" alt="" className="size-7" />
-        {!collapsed && <span className="font-bold">سامانه سازمان</span>}
+        <img src={logoMark} alt="" className="size-8 shrink-0 rounded-md bg-white p-0.5 ring-1 ring-zinc-200 dark:ring-zinc-700" />
+        {!collapsed && <span className="truncate font-bold">CRM عرفان</span>}
       </div>
       <NavGroup
         items={[
@@ -121,6 +125,11 @@ export function Layout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar me={me} onMenu={() => setMobileOpen(true)} />
+        {!online && (
+          <div role="status" className="shrink-0 bg-amber-500 px-4 py-1.5 text-center text-sm font-medium text-white">
+            اتصال اینترنت قطع است؛ تغییرات تا وصل شدن دوباره ذخیره نمی‌شوند.
+          </div>
+        )}
         {fullBleed ? (
           <main className="min-h-0 flex-1 overflow-hidden">
             <Outlet />
@@ -180,6 +189,8 @@ function Topbar({ me, onMenu }: { me: Me; onMenu: () => void }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [iosHelp, setIosHelp] = useState(false);
+  const pwa = usePwaInstall();
 
   async function changeTheme(theme: Theme) {
     qc.setQueryData<Me | null>(ME_KEY, (prev) => (prev ? { ...prev, theme } : prev));
@@ -213,6 +224,19 @@ function Topbar({ me, onMenu }: { me: Me; onMenu: () => void }) {
             <button type="button" className="w-full rounded-md px-2 py-2 text-right text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={() => { setOpen(false); navigate("/profile"); }}>
               پروفایل و رمز عبور
             </button>
+            {(pwa.canInstall || pwa.iosHint) && (
+              <button
+                type="button"
+                className="w-full rounded-md px-2 py-2 text-right text-sm font-medium text-brand-600 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                onClick={() => {
+                  setOpen(false);
+                  if (pwa.canInstall) void pwa.install();
+                  else setIosHelp(true);
+                }}
+              >
+                نصب برنامه روی دستگاه
+              </button>
+            )}
             <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
             <p className="px-2 py-1 text-xs text-zinc-400">تم</p>
             {(Object.keys(THEME_LABELS) as Theme[]).map((t) => (
@@ -239,6 +263,13 @@ function Topbar({ me, onMenu }: { me: Me; onMenu: () => void }) {
           </div>
         )}
       </div>
+      <Modal open={iosHelp} title="نصب روی آیفون یا آیپد" onClose={() => setIosHelp(false)}>
+        <ol className="list-decimal space-y-2 ps-5 text-sm leading-7">
+          <li>این صفحه را در Safari باز کنید.</li>
+          <li>دکمه اشتراک‌گذاری (مربع با فلش رو به بالا) را بزنید.</li>
+          <li>گزینه «Add to Home Screen» را انتخاب کنید و «Add» را بزنید.</li>
+        </ol>
+      </Modal>
     </header>
   );
 }

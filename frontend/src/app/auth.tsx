@@ -1,14 +1,17 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
-import { Spinner } from "@/components/ui";
+import { Button, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Me } from "@/lib/types";
 
 interface AuthValue {
   me: Me | null;
   loading: boolean;
+  /** سرور در دسترس نیست (مثلاً گوشی آفلاین است) و هنوز معلوم نیست کاربر وارد شده یا نه */
+  unreachable: boolean;
+  retry: () => void;
   can: (code: string, departmentId?: number) => boolean;
   login: (username: string, password: string) => Promise<Me>;
   logout: () => Promise<void>;
@@ -39,7 +42,7 @@ async function fetchMe(): Promise<Me | null> {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 60_000, retry: 1 });
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 60_000, retry: 1 });
 
   const loginMutation = useMutation({
     mutationFn: (v: { username: string; password: string }) => api.post<Me>("auth/login", v),
@@ -49,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthValue = {
     me: data ?? null,
     loading: isLoading,
+    unreachable: isError && data === undefined,
+    retry: () => void refetch(),
     // فقط برای نمایش؛ بررسی واقعی همیشه در Backend است
     can: (code, departmentId) => {
       const scope = data?.permissions[code];
@@ -81,11 +86,32 @@ export function FullPageSpinner() {
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { me, loading } = useAuth();
+  const { me, loading, unreachable, retry } = useAuth();
   const location = useLocation();
   if (loading) return <FullPageSpinner />;
+  // خطای شبکه با «خارج شدن» فرق دارد: کاربر نباید بی‌دلیل به صفحه ورود فرستاده شود
+  if (unreachable) return <UnreachableScreen onRetry={retry} />;
   if (!me) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <>{children}</>;
+}
+
+function UnreachableScreen({ onRetry }: { onRetry: () => void }) {
+  useEffect(() => {
+    window.addEventListener("online", onRetry);
+    return () => window.removeEventListener("online", onRetry);
+  }, [onRetry]);
+  return (
+    <div className="flex min-h-dvh items-center justify-center p-6">
+      <div className="max-w-sm text-center">
+        <p className="text-4xl" aria-hidden>📡</p>
+        <h1 className="mt-4 text-lg font-bold">اتصال به سرور برقرار نیست</h1>
+        <p className="mt-2 text-sm leading-7 text-zinc-500">
+          اینترنت یا شبکه سازمان را بررسی کنید. وقتی اتصال برقرار شود، برنامه خودکار دوباره تلاش می‌کند.
+        </p>
+        <Button className="mt-5" onClick={onRetry}>تلاش دوباره</Button>
+      </div>
+    </div>
+  );
 }
 
 export function RequirePermission({ code, children }: { code: string; children: ReactNode }) {
