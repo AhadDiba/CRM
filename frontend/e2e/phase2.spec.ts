@@ -52,19 +52,18 @@ test("چرخه کامل تسک: ایجاد، شروع، گزارش با پیوس
   const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
   expect(file.suggestedFilename()).toBe("receipt.pdf");
 
-  await page.getByRole("button", { name: "اعلام انجام" }).click();
-  const done = page.getByRole("dialog", { name: "اعلام انجام تسک" });
-  await done.getByRole("button", { name: "اعلام انجام" }).click();
-  await expect(done.getByText("گزارش کار الزامی است.")).toBeVisible();
-  await done.getByLabel("گزارش کار انجام‌شده").fill("همه ۶۰ فاکتور تطبیق داده شد.");
-  await done.getByRole("button", { name: "اعلام انجام" }).click();
+  await page.getByRole("button", { name: "✓ تمام شد" }).click();
+  const done = page.getByRole("dialog", { name: "اعلام پایان کار به مدیر" });
+  await done.getByLabel("توضیح برای مدیر (اختیاری)").fill("همه ۶۰ فاکتور تطبیق داده شد.");
+  await done.getByRole("button", { name: "✓ تمام شد" }).click();
   await expect(done).toBeHidden();
   await expect(page.getByText("انجام‌شده توسط کاربر", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "تأیید" })).toHaveCount(0);
   await logout(page);
 
-  // مدیر: تأیید از داشبورد
+  // مدیر: نشانگر «منتظر تأیید» در منو و تأیید از داشبورد
   await login(page, ADMIN, ADMIN_PASSWORD);
+  await expect(page.getByRole("navigation", { name: "منوی اصلی" }).getByRole("link", { name: /تسک‌ها/ })).toContainText(/[۱-۹]/);
   await page.getByRole("link", { name: new RegExp(title) }).first().click();
   await page.getByRole("button", { name: "تأیید" }).click();
   await expect(page.getByText("تأییدشده", { exact: true }).first()).toBeVisible();

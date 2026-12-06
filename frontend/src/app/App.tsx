@@ -10,6 +10,7 @@ import { DepartmentPage } from "@/features/departments/DepartmentPage";
 import { DepartmentsAdminPage } from "@/features/departments/DepartmentsAdminPage";
 import { NotFoundPage } from "@/features/NotFoundPage";
 import { ProfilePage } from "@/features/profile/ProfilePage";
+import { ChatPage } from "@/features/chat/ChatPage";
 import { TaskDetailPage } from "@/features/tasks/TaskDetailPage";
 import { TasksPage } from "@/features/tasks/TasksPage";
 import { UsersPage } from "@/features/users/UsersPage";
@@ -17,6 +18,7 @@ import { ApiError } from "@/lib/api";
 
 import { AuthProvider, RequireAuth, RequirePermission } from "./auth";
 import { Layout } from "./Layout";
+import { RealtimeProvider } from "./realtime";
 import { ThemeSync } from "./theme";
 
 const queryClient = new QueryClient({
@@ -41,13 +43,17 @@ export function App() {
               <Route
                 element={
                   <RequireAuth>
-                    <Layout />
+                    <RealtimeProvider>
+                      <Layout />
+                    </RealtimeProvider>
                   </RequireAuth>
                 }
               >
                 <Route index element={<DashboardPage />} />
                 <Route path="tasks" element={<TasksPage />} />
                 <Route path="tasks/:id" element={<TaskDetailPage />} />
+                <Route path="chat" element={<ChatPage />} />
+                <Route path="chat/:id" element={<ChatPage />} />
                 <Route path="departments/:id" element={<DepartmentPage />} />
                 <Route path="profile" element={<ProfilePage />} />
                 <Route path="admin/users" element={<RequirePermission code="user.manage"><UsersPage /></RequirePermission>} />

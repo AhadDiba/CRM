@@ -6,6 +6,7 @@ api_v1 = [
     path("", include("apps.departments.urls")),
     path("", include("apps.announcements.urls")),
     path("", include("apps.tasks.urls")),
+    path("", include("apps.chat.urls")),
     path("", include("apps.audit.urls")),
     path("", include("apps.reports.urls")),
 ]

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "@/app/auth";
@@ -8,7 +9,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatRelative } from "@/lib/date";
 import { formatNumber } from "@/lib/digits";
 import { TaskRow } from "@/features/tasks/shared";
-import type { Dashboard, TaskSummary } from "@/lib/types";
+import type { Announcement, Dashboard, TaskSummary } from "@/lib/types";
 
 export function DashboardPage() {
   const { me } = useAuth();
@@ -24,6 +25,7 @@ export function DashboardPage() {
       {error && <ErrorState message={errorMessage(error)} onRetry={() => refetch()} />}
       {data && (
         <div className="space-y-6">
+          <AnnouncementsBoard items={data.announcements} />
           {data.stats && (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
               <Stat label="کاربران فعال" value={data.stats.users_active} sub={`از ${formatNumber(data.stats.users_total)} کاربر`} />
@@ -32,20 +34,8 @@ export function DashboardPage() {
             </div>
           )}
           {data.tasks && <TaskSection tasks={data.tasks} />}
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="p-5 lg:col-span-2">
-              <h2 className="mb-4 font-semibold">اعلانات</h2>
-              {data.announcements.length === 0 ? (
-                <EmptyState title="اعلان فعالی وجود ندارد" />
-              ) : (
-                <div className="space-y-3">
-                  {data.announcements.map((a) => (
-                    <AnnouncementCard key={a.id} item={a} />
-                  ))}
-                </div>
-              )}
-            </Card>
-            <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="contents">
               <Card className="p-5">
                 <h2 className="mb-4 font-semibold">{data.role === "admin" ? "دپارتمان‌ها" : "دپارتمان‌های من"}</h2>
                 {data.departments.length === 0 ? (
@@ -85,6 +75,35 @@ export function DashboardPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** اعلانات بالای صفحه اول، برای همه کاربران. سنجاق‌شده‌ها پررنگ‌تر و اول نمایش داده می‌شوند. */
+function AnnouncementsBoard({ items }: { items: Announcement[] }) {
+  const [showAll, setShowAll] = useState(false);
+  if (items.length === 0) return null;
+  const visible = showAll ? items : items.slice(0, 4);
+  return (
+    <section aria-labelledby="announcements-title" className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5 dark:border-amber-500/30 dark:bg-amber-500/5">
+      <h2 id="announcements-title" className="mb-3 flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <path d="M4 10v4h3l6 4V6L7 10H4zM17 9a4 4 0 0 1 0 6" />
+        </svg>
+        اعلانات
+      </h2>
+      <div className="grid gap-3 md:grid-cols-2">
+        {visible.map((a) => (
+          <div key={a.id} className={a.is_pinned ? "md:col-span-2" : undefined}>
+            <AnnouncementCard item={a} />
+          </div>
+        ))}
+      </div>
+      {items.length > 4 && (
+        <button type="button" className="mt-3 text-sm font-medium text-amber-800 hover:underline dark:text-amber-200" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "نمایش کمتر" : `نمایش همه اعلانات (${formatNumber(items.length)})`}
+        </button>
+      )}
+    </section>
   );
 }
 

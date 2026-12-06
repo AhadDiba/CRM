@@ -15,17 +15,18 @@ import { Avatar, DueDate, fileSize, PriorityBadge, ProgressBar, StatusBadge, use
 interface ActionDef {
   label: string;
   variant: "primary" | "secondary" | "danger";
-  /** نیاز به پنجره: گزارش الزامی یا توضیح الزامی */
+  /** نیاز به پنجره: گزارش (اختیاری) یا توضیح الزامی */
   needs?: "report" | "note";
   dialogTitle?: string;
+  order: number;
 }
 
 function actionFor(from: TaskStatus, to: TaskStatus): ActionDef {
-  if (to === "in_progress") return { label: from === "new" ? "شروع کار" : "ادامه کار", variant: "primary" };
-  if (to === "done_by_user") return { label: "اعلام انجام", variant: "primary", needs: "report", dialogTitle: "اعلام انجام تسک" };
-  if (to === "approved") return { label: "تأیید", variant: "primary" };
-  if (from === "approved") return { label: "بازگشایی", variant: "secondary", needs: "note", dialogTitle: "بازگشایی تسک تأییدشده" };
-  return { label: "برگشت برای اصلاح", variant: "danger", needs: "note", dialogTitle: "برگشت برای اصلاح" };
+  if (to === "done_by_user") return { label: "✓ تمام شد", variant: "primary", needs: "report", dialogTitle: "اعلام پایان کار به مدیر", order: 0 };
+  if (to === "in_progress") return { label: from === "new" ? "شروع کار" : "ادامه کار", variant: "secondary", order: 1 };
+  if (to === "approved") return { label: "تأیید", variant: "primary", order: 0 };
+  if (from === "approved") return { label: "بازگشایی", variant: "secondary", needs: "note", dialogTitle: "بازگشایی تسک تأییدشده", order: 2 };
+  return { label: "برگشت برای اصلاح", variant: "danger", needs: "note", dialogTitle: "برگشت برای اصلاح", order: 1 };
 }
 
 export function TaskDetailPage() {
@@ -52,7 +53,8 @@ export function TaskDetailPage() {
   const transition = useMutation({
     mutationFn: (v: { status: TaskStatus; note?: string; report?: string }) => api.post<TaskDetail>(`tasks/${id}/status`, v),
     onSuccess: (t) => {
-      toast.success(`وضعیت تسک به «${t.status_label}» تغییر کرد.`);
+      toast.success(t.status === "done_by_user" ? "پایان کار به مدیر اعلام شد." : `وضعیت تسک به «${t.status_label}» تغییر کرد.`);
+      qc.invalidateQueries({ queryKey: ["tasks", "awaiting-count"] });
       setDialog(null);
       refreshAll(t);
     },
@@ -101,7 +103,7 @@ export function TaskDetailPage() {
           <h1 className="text-xl font-bold leading-9">{t.title}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {p.transitions.map((to) => {
+          {[...p.transitions].sort((a, b) => actionFor(t.status, a).order - actionFor(t.status, b).order).map((to) => {
             const action = actionFor(t.status, to);
             return (
               <Button
@@ -219,7 +221,7 @@ export function TaskDetailPage() {
           pending={transition.isPending}
           onClose={() => setDialog(null)}
           onSubmit={(text) =>
-            transition.mutate(dialog.action.needs === "report" ? { status: dialog.to, report: text } : { status: dialog.to, note: text })
+            transition.mutate(dialog.action.needs === "report" ? { status: dialog.to, ...(text ? { report: text } : {}) } : { status: dialog.to, note: text })
           }
         />
       )}
@@ -256,11 +258,11 @@ function TransitionDialog({
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!text.trim()) {
-      setError(isReport ? "گزارش کار الزامی است." : "توضیح الزامی است.");
+    if (!isReport && !text.trim()) {
+      setError("توضیح الزامی است.");
       return;
     }
-    onSubmit(text);
+    onSubmit(text.trim());
   }
 
   return (
@@ -277,9 +279,9 @@ function TransitionDialog({
     >
       <form id="transition-form" onSubmit={submit} noValidate>
         <Field
-          label={isReport ? "گزارش کار انجام‌شده" : "توضیح"}
+          label={isReport ? "توضیح برای مدیر (اختیاری)" : "توضیح"}
           error={error ?? undefined}
-          hint={isReport ? "این گزارش در تاریخچه تسک ثبت می‌شود و قابل ویرایش نیست." : "این توضیح برای مسئولان تسک نمایش داده می‌شود."}
+          hint={isReport ? "مدیر باخبر می‌شود و کار را تأیید یا برای اصلاح برمی‌گرداند. توضیح در گزارش‌های تسک ثبت می‌شود." : "این توضیح برای مسئولان تسک نمایش داده می‌شود."}
         >
           {(fid) => <Textarea id={fid} rows={5} autoFocus value={text} onChange={(e) => setText(e.target.value)} />}
         </Field>

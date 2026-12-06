@@ -45,7 +45,7 @@ class DashboardView(APIView):
 
     def get(self, request):
         grants = get_grants(request.user)
-        announcements = Announcement.objects.active().select_related("author")[:5]
+        announcements = Announcement.objects.active().select_related("author")[:20]
         data = {
             "role": "admin" if grants.is_super_admin else "user",
             "announcements": AnnouncementSerializer(announcements, many=True).data,

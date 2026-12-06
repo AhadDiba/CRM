@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  نصب و مدیریت CRM سازمانی — بدون Docker، روی Ubuntu 22.04 / 24.04
+#  CRM installer and manager — no Docker, for Ubuntu 22.04 / 24.04
 #
-#  نصب:     curl -fsSL https://raw.githubusercontent.com/AhadDiba/CRM/main/install.sh | sudo bash
-#  مدیریت:  sudo crm status | update | backup | rollback | reconfigure | restart | logs
+#  Install: curl -fsSL https://raw.githubusercontent.com/AhadDiba/CRM/main/install.sh | sudo bash
+#  Manage:  sudo crm status | update | backup | rollback | reconfigure | restart | logs
 #
-#  اجزا: PostgreSQL، Redis، Nginx، Python venv، سرویس systemd «crm-backend»
-#  و در صورت داشتن دامنه، گواهی رایگان Let's Encrypt (certbot) با تمدید خودکار.
+#  Components: PostgreSQL, Redis, Nginx, a Python venv and the systemd service "crm-backend",
+#  plus a free auto-renewing Let's Encrypt certificate (certbot) when a domain is used.
 # =============================================================================
 set -Eeuo pipefail
 umask 022
@@ -38,7 +38,7 @@ KEEP_BACKUPS="${CRM_KEEP_BACKUPS:-10}"
 NODE_MAJOR=22
 LOG=/var/log/crm-install.log
 
-# ----------------------------------------------------------------- رابط کاربری
+# ----------------------------------------------------------------- User interface
 
 if [ -t 1 ]; then B=$'\e[1m'; G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'; else B=; G=; Y=; R=; N=; fi
 say()  { printf '\n%s==>%s %s\n' "$B" "$N" "$*"; }
@@ -48,18 +48,18 @@ fail() { printf '\n%s✖ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 
 on_error() {
   local code=$? line=$1
-  printf '\n%s✖ خطا در خط %s (کد %s).%s\n' "$R" "$line" "$code" "$N" >&2
-  printf 'جزئیات کامل در %s است. آخرین ۴۰ خط آن را برای پشتیبانی بفرستید:\n  sudo tail -n 40 %s\n' "$LOG" "$LOG" >&2
+  printf '\n%s✖ Error at line %s (exit code %s).%s\n' "$R" "$line" "$code" "$N" >&2
+  printf 'Full details are in %s. Send its last 40 lines to support:\n  sudo tail -n 40 %s\n' "$LOG" "$LOG" >&2
   exit "$code"
 }
 trap 'on_error $LINENO' ERR
 trap 'allow_service_start 2>/dev/null || true' EXIT
 
-# ورودی از ترمینال خوانده می‌شود، حتی وقتی اسکریپت با «curl | sudo bash» اجرا شده است
+# Answers are read from the terminal, even when the script runs as "curl | sudo bash"
 HAS_TTY=0
 if [ -z "${CRM_NONINTERACTIVE:-}" ] && { : </dev/tty; } 2>/dev/null; then HAS_TTY=1; fi
 
-ask() {  # ask "پرسش" "پیش‌فرض" → مقدار در REPLY
+ask() {  # ask "prompt" "default" → value in REPLY
   local prompt="$1" default="${2:-}"
   if [ "$HAS_TTY" = 1 ]; then
     if [ -n "$default" ]; then printf '%s [%s]: ' "$prompt" "$default" >/dev/tty; else printf '%s: ' "$prompt" >/dev/tty; fi
@@ -70,15 +70,15 @@ ask() {  # ask "پرسش" "پیش‌فرض" → مقدار در REPLY
   REPLY="${REPLY:-$default}"
 }
 
-ask_yes_no() {  # ask_yes_no "پرسش" y|n → 0 برای بله
+ask_yes_no() {  # ask_yes_no "prompt" y|n → 0 for yes
   local default="$2" hint
   if [ "$default" = y ]; then hint="Y/n"; else hint="y/N"; fi
   while true; do
     ask "$1 ($hint)" ""
     case "${REPLY:-$default}" in
-      [yY]|[yY][eE][sS]|بله|ب) return 0 ;;
-      [nN]|[nN][oO]|خیر|ن) return 1 ;;
-      *) printf 'لطفاً y یا n وارد کنید.\n' >/dev/tty ;;
+      [yY]|[yY][eE][sS]) return 0 ;;
+      [nN]|[nN][oO]) return 1 ;;
+      *) printf 'Please answer y or n.\n' >/dev/tty ;;
     esac
   done
 }
@@ -93,10 +93,10 @@ ask_secret() {
   fi
 }
 
-run() {  # اجرای دستور با ثبت خروجی در لاگ؛ در صورت خطا انتهای خروجی نمایش داده می‌شود
+run() {  # run a command, logging its output; on failure show the end of the output
   printf '\n$ %s\n' "$*" >>"$LOG"
   if ! "$@" >>"$LOG" 2>&1; then
-    printf '%s--- انتهای خروجی ---%s\n' "$R" "$N" >&2
+    printf '%s--- end of output ---%s\n' "$R" "$N" >&2
     tail -n 25 "$LOG" >&2
     return 1
   fi
@@ -121,86 +121,86 @@ has_ipv6() { [ -s /proc/net/if_inet6 ]; }
 server_ips() { hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | grep -v '^127\.' || true; }
 installed() { [ -f "$ENV_FILE" ] && [ -L "$CURRENT" ]; }
 
-require_root() { [ "$(id -u)" -eq 0 ] || fail "این دستور باید با sudo اجرا شود."; }
+require_root() { [ "$(id -u)" -eq 0 ] || fail "This command must be run with sudo."; }
 
 check_os() {
-  [ -r /etc/os-release ] || fail "نوع سیستم‌عامل مشخص نیست."
+  [ -r /etc/os-release ] || fail "Cannot detect the operating system."
   # shellcheck disable=SC1091
   . /etc/os-release
   case "${ID:-}:${VERSION_ID:-}" in
     ubuntu:22.04|ubuntu:24.04) ;;
-    ubuntu:*|debian:*) warn "این نسخه ($PRETTY_NAME) رسماً پشتیبانی نمی‌شود؛ Ubuntu 22.04 یا 24.04 پیشنهاد می‌شود. ادامه می‌دهیم." ;;
-    *) fail "این اسکریپت برای Ubuntu است (سیستم فعلی: ${PRETTY_NAME:-نامشخص}). روی ویندوز آن را داخل Ubuntu روی WSL اجرا کنید." ;;
+    ubuntu:*|debian:*) warn "$PRETTY_NAME is not officially supported; Ubuntu 22.04 or 24.04 is recommended. Continuing." ;;
+    *) fail "This installer is for Ubuntu (this system: ${PRETTY_NAME:-unknown}). On Windows, run it inside Ubuntu on WSL." ;;
   esac
   if [ ! -d /run/systemd/system ]; then
     if grep -qi microsoft /proc/version 2>/dev/null; then
-      fail "systemd در WSL فعال نیست. در Ubuntu بنویسید:
+      fail "systemd is not enabled in WSL. In Ubuntu run:
   printf '[boot]\\nsystemd=true\\n' | sudo tee /etc/wsl.conf
-سپس در PowerShell ویندوز «wsl --shutdown» را اجرا کنید، Ubuntu را دوباره باز کنید و نصب را تکرار کنید."
+Then run 'wsl --shutdown' in Windows PowerShell, reopen Ubuntu and run the installer again."
     fi
-    fail "systemd روی این سیستم فعال نیست؛ برنامه به آن نیاز دارد."
+    fail "systemd is not running on this system; CRM requires it."
   fi
 }
 
-# ----------------------------------------------------------------- پرسش‌های شبکه
+# ----------------------------------------------------------------- Network questions
 
 valid_domain() { [[ "$1" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$ ]]; }
 valid_port() { [[ "$1" =~ ^[0-9]+$ ]] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; }
 
-ask_port() {  # ask_port "پرسش" پیش‌فرض → PORT_ANSWER
+ask_port() {  # ask_port "prompt" default → PORT_ANSWER
   local prompt="$1" default="$2"
   while true; do
     ask "$prompt" "$default"
     if ! valid_port "$REPLY"; then
-      warn "پورت باید عددی بین ۱ تا ۶۵۵۳۵ باشد."
+      warn "The port must be a number between 1 and 65535."
     elif [ "$REPLY" = "$(env_get BACKEND_PORT)" ]; then
-      warn "پورت $REPLY برای سرویس داخلی برنامه استفاده می‌شود؛ پورت دیگری انتخاب کنید."
+      warn "Port $REPLY is used internally by CRM; choose another port."
     elif port_busy "$REPLY" && ! port_owner_is_nginx "$REPLY"; then
-      warn "پورت $REPLY را برنامه دیگری گرفته است:"
+      warn "Port $REPLY is already used by another program:"
       ss -Hltnp "sport = :$REPLY" 2>/dev/null | head -n 3 >&2 || true
     else
       PORT_ANSWER="$REPLY"
       return
     fi
-    [ "$HAS_TTY" = 1 ] || fail "پورت $REPLY قابل استفاده نیست. پورت دیگری با CRM_PORT یا CRM_HTTPS_PORT بدهید."
+    [ "$HAS_TTY" = 1 ] || fail "Port $REPLY cannot be used. Set another one with CRM_PORT or CRM_HTTPS_PORT."
   done
 }
 
 ask_network() {
   local ips
   ips=$(server_ips | paste -sd ' ' -)
-  say "تنظیمات دسترسی"
+  say "Access settings"
   if [ -n "${CRM_DOMAIN:-}" ]; then
     MODE=domain
   elif [ "$HAS_TTY" = 1 ]; then
-    printf 'با دامنه (مثلاً crm.company.ir) برنامه روی HTTPS با گواهی رایگان و معتبر اجرا می‌شود.\n' >/dev/tty
-    printf 'بدون دامنه، برنامه روی IP سرور (%s) و پورتی که انتخاب می‌کنید با HTTP اجرا می‌شود.\n' "${ips:-نامشخص}" >/dev/tty
-    if ask_yes_no "آیا می‌خواهید از دامنه استفاده کنید؟" n; then MODE=domain; else MODE=ip; fi
+    printf 'With a domain (e.g. crm.company.ir), CRM runs on HTTPS with a free, trusted certificate.\n' >/dev/tty
+    printf 'Without a domain, CRM runs over HTTP on the server IP (%s) and the port you choose.\n' "${ips:-unknown}" >/dev/tty
+    if ask_yes_no "Do you want to use a domain?" n; then MODE=domain; else MODE=ip; fi
   else
     MODE=ip
   fi
 
   if [ "$MODE" = domain ]; then
     while true; do
-      ask "دامنه" "${CRM_DOMAIN:-$(env_get CRM_DOMAIN)}"
+      ask "Domain" "${CRM_DOMAIN:-$(env_get CRM_DOMAIN)}"
       DOMAIN=$(printf '%s' "$REPLY" | tr '[:upper:]' '[:lower:]' | sed -E 's#^https?://##; s#/.*##')
       valid_domain "$DOMAIN" && break
-      warn "دامنه نامعتبر است: «$DOMAIN»"
-      [ "$HAS_TTY" = 1 ] || fail "CRM_DOMAIN نامعتبر است."
+      warn "Invalid domain: '$DOMAIN'"
+      [ "$HAS_TTY" = 1 ] || fail "CRM_DOMAIN is invalid."
     done
-    ask_port "پورت HTTPS" "${CRM_HTTPS_PORT:-$(env_get CRM_HTTPS_PORT | grep . || echo 443)}"
+    ask_port "HTTPS port" "${CRM_HTTPS_PORT:-$(env_get CRM_HTTPS_PORT | grep . || echo 443)}"
     HTTPS_PORT=$PORT_ANSWER
     HTTP_PORT=80
     if port_busy 80 && ! port_owner_is_nginx 80; then
-      warn "پورت 80 آزاد نیست؛ برای دریافت گواهی Let's Encrypt لازم است. در صورت شکست، گواهی موقت ساخته می‌شود."
+      warn "Port 80 is busy; Let's Encrypt needs it. If issuing fails, a temporary certificate is used."
     fi
-    ask "ایمیل برای اطلاع‌رسانی انقضای گواهی (اختیاری)" "${CRM_EMAIL:-$(env_get CRM_ACME_EMAIL)}"
+    ask "Email for certificate expiry notices (optional)" "${CRM_EMAIL:-$(env_get CRM_ACME_EMAIL)}"
     EMAIL="$REPLY"
   else
     DOMAIN=""
     EMAIL=""
     HTTPS_PORT=""
-    ask_port "پورت" "${CRM_PORT:-$(env_get CRM_HTTP_PORT | grep . || echo 80)}"
+    ask_port "Port" "${CRM_PORT:-$(env_get CRM_HTTP_PORT | grep . || echo 80)}"
     HTTP_PORT=$PORT_ANSWER
   fi
 }
@@ -230,7 +230,7 @@ apply_network_env() {
     env_set COOKIE_SECURE true
     env_set ENABLE_HSTS true
   else
-    # بدون دامنه برنامه با هر IP سرور باز می‌شود؛ Nginx تنها ورودی است و Django فقط روی 127.0.0.1 گوش می‌دهد
+    # Without a domain CRM answers on any server IP; Nginx is the only entry point and Django listens on 127.0.0.1 only
     env_set DJANGO_ALLOWED_HOSTS "*"
     env_set DJANGO_CSRF_TRUSTED_ORIGINS ""
     env_set COOKIE_SECURE false
@@ -238,10 +238,10 @@ apply_network_env() {
   fi
 }
 
-# ----------------------------------------------------------------- پیش‌نیازها
+# ----------------------------------------------------------------- Prerequisites
 
 remove_default_site() {
-  # سایت پیش‌فرض Nginx روی پورت 80 (و [::]:80 که روی سرور بدون IPv6 خطا می‌دهد) با برنامه تداخل دارد
+  # The stock Nginx site on port 80 (and [::]:80, which fails on servers without IPv6) conflicts with CRM
   if [ -e /etc/nginx/sites-enabled/default ]; then rm -f /etc/nginx/sites-enabled/default; fi
 }
 
@@ -250,12 +250,12 @@ POLICY_CREATED=0
 allow_service_start() { if [ "$POLICY_CREATED" = 1 ]; then rm -f "$POLICY_RC"; POLICY_CREATED=0; fi; }
 
 install_packages() {
-  say "نصب پیش‌نیازها (PostgreSQL، Redis، Nginx، Python)"
+  say "Installing prerequisites (PostgreSQL, Redis, Nginx, Python)"
   export DEBIAN_FRONTEND=noninteractive
   local pkgs=(python3 python3-venv python3-pip postgresql redis-server nginx curl ca-certificates openssl tar xz-utils iproute2)
   if [ "${MODE:-$(env_get CRM_MODE)}" = domain ]; then pkgs+=(certbot); fi
   remove_default_site
-  # تا پیکربندی برنامه آماده نشده، Nginx نباید خودکار روشن شود (پورت 80 ممکن است اشغال باشد)
+  # Nginx must not auto-start before the CRM config is ready (port 80 may be busy)
   if [ ! -e "$POLICY_RC" ]; then
     printf '#!/bin/sh\nexit 101\n' >"$POLICY_RC"
     chmod 755 "$POLICY_RC"
@@ -268,10 +268,10 @@ install_packages() {
   remove_default_site
   run systemctl enable --now postgresql redis-server
   run systemctl enable nginx
-  ok "پیش‌نیازها نصب شدند."
+  ok "Prerequisites installed."
 }
 
-registry_tarball() {  # registry_tarball PACKAGE MAJOR DEST — آخرین نسخه MAJOR از مخزن npm در DEST
+registry_tarball() {  # registry_tarball PACKAGE MAJOR DEST — latest MAJOR release from the npm registry into DEST
   local registry="${npm_config_registry:-https://registry.npmjs.org}" meta url
   meta=$(curl -fsSL --retry 2 "${registry%/}/$1" 2>>"$LOG") || return 1
   url=$(printf '%s' "$meta" | python3 -c '
@@ -293,9 +293,9 @@ ensure_node() {
       NODE_BIN=$(dirname "$candidate"); return
     fi
   done
-  say "دریافت Node.js $NODE_MAJOR (فقط برای ساخت رابط کاربری)"
+  say "Downloading Node.js $NODE_MAJOR (only used to build the web UI)"
   arch=$(uname -m)
-  case "$arch" in x86_64) node_arch=x64 ;; aarch64|arm64) node_arch=arm64 ;; *) fail "معماری $arch پشتیبانی نمی‌شود." ;; esac
+  case "$arch" in x86_64) node_arch=x64 ;; aarch64|arm64) node_arch=arm64 ;; *) fail "CPU architecture $arch is not supported." ;; esac
   mkdir -p "$TOOLS"
   sums=$(curl -fsSL --retry 2 "https://nodejs.org/dist/latest-v$NODE_MAJOR.x/SHASUMS256.txt" 2>>"$LOG" || true)
   tarball=$(printf '%s\n' "$sums" | awk '{print $2}' | grep -E "^node-v[0-9.]+-linux-$node_arch\.tar\.xz$" | head -n1 || true)
@@ -305,17 +305,17 @@ ensure_node() {
     tar -xJf "$TOOLS/$tarball" -C "$TOOLS/node" --strip-components=1
     rm -f "$TOOLS/$tarball"
   else
-    # nodejs.org در دسترس نیست: Node و npm از مخزن npm (یا میرور npm_config_registry) گرفته می‌شوند
-    warn "nodejs.org در دسترس نبود؛ Node از مخزن npm دریافت می‌شود."
+    # nodejs.org unreachable: take Node and npm from the npm registry (or the npm_config_registry mirror)
+    warn "nodejs.org is unreachable; downloading Node from the npm registry instead."
     rm -rf "$TOOLS/node" && mkdir -p "$TOOLS/node/lib/node_modules/npm"
-    registry_tarball "node-linux-$node_arch" "$NODE_MAJOR" "$TOOLS/node" || fail "مخزن npm هم در دسترس نیست؛ دریافت Node.js ممکن نشد."
-    registry_tarball npm 10 "$TOOLS/node/lib/node_modules/npm" || fail "دریافت npm ممکن نشد."
+    registry_tarball "node-linux-$node_arch" "$NODE_MAJOR" "$TOOLS/node" || fail "The npm registry is unreachable too; cannot download Node.js."
+    registry_tarball npm 10 "$TOOLS/node/lib/node_modules/npm" || fail "Cannot download npm."
     ln -sf ../lib/node_modules/npm/bin/npm-cli.js "$TOOLS/node/bin/npm"
   fi
-  [ "$(node_major "$TOOLS/node/bin/node")" -ge 20 ] || fail "نصب Node.js ناموفق بود."
-  [ -x "$TOOLS/node/bin/npm" ] || fail "npm همراه Node.js پیدا نشد."
+  [ "$(node_major "$TOOLS/node/bin/node")" -ge 20 ] || fail "Node.js installation failed."
+  [ -x "$TOOLS/node/bin/npm" ] || fail "npm was not found next to Node.js."
   NODE_BIN="$TOOLS/node/bin"
-  ok "Node.js $("$NODE_BIN/node" -v) آماده است."
+  ok "Node.js $("$NODE_BIN/node" -v) is ready."
 }
 
 ensure_user() {
@@ -325,44 +325,44 @@ ensure_user() {
   install -d -m 700 "$BACKUPS" "$SSL_DIR"
 }
 
-# ----------------------------------------------------------------- کد و ساخت
+# ----------------------------------------------------------------- Source and build
 
-fetch_source() {  # fetch_source DIR → کد در DIR و آرشیو در DIR/.source.tar.gz
+fetch_source() {  # fetch_source DIR → source in DIR and the archive in DIR/.source.tar.gz
   local dir="$1"
-  rm -rf "$RELEASES"/new-* 2>/dev/null || true   # باقی‌مانده اجرای نیمه‌تمام قبلی
-  say "دریافت کد از github.com/$REPO ($REF)"
+  rm -rf "$RELEASES"/new-* 2>/dev/null || true   # leftovers of an interrupted run
+  say "Downloading source from github.com/$REPO ($REF)"
   mkdir -p "$dir"
   curl -fsSL --retry 3 "$ARCHIVE_URL" -o "$dir.tgz" 2>>"$LOG" \
-    || fail "دانلود کد ممکن نشد. اگر مخزن GitHub خصوصی است، آن را Public کنید."
+    || fail "Cannot download the source. If the GitHub repository is private, make it public."
   tar -xzf "$dir.tgz" -C "$dir" --strip-components=1
   mv "$dir.tgz" "$dir/.source.tar.gz"
-  [ -f "$dir/backend/manage.py" ] && [ -f "$dir/VERSION" ] || fail "محتوای دانلودشده نسخه معتبر CRM نیست."
-  ok "نسخه $(cat "$dir/VERSION") دریافت شد."
+  [ -f "$dir/backend/manage.py" ] && [ -f "$dir/VERSION" ] || fail "The downloaded archive is not a valid CRM release."
+  ok "Version $(cat "$dir/VERSION") downloaded."
 }
 
-build_release() {  # build_release DIR — هر مرحله ناموفق، ساخت را متوقف می‌کند (حتی داخل if)
+build_release() {  # build_release DIR — any failing step stops the build (even inside if)
   local dir="$1"
-  say "ساخت نسخه $(cat "$dir/VERSION") (برنامه فعلی در این مدت کار می‌کند)"
+  say "Building version $(cat "$dir/VERSION") (the running version keeps working meanwhile)"
   run python3 -m venv "$dir/.venv" || return 1
   run "$dir/.venv/bin/pip" install --upgrade pip || return 1
   run "$dir/.venv/bin/pip" install -r "$dir/backend/requirements/base.txt" || return 1
   run "$dir/.venv/bin/python" -m compileall -q "$dir/backend" || return 1
-  ok "Backend آماده شد."
+  ok "Backend is ready."
   ensure_node
   (export PATH="$NODE_BIN:$PATH" && cd "$dir/frontend" && run npm ci --no-audit --no-fund && run npm run build) || return 1
-  [ -f "$dir/frontend/dist/index.html" ] || { warn "ساخت رابط کاربری ناموفق بود."; return 1; }
+  [ -f "$dir/frontend/dist/index.html" ] || { warn "Building the web UI failed."; return 1; }
   rm -rf "$dir/frontend/node_modules"
   chown -R root:root "$dir"
   chmod -R go-w,a+rX "$dir"
-  ok "رابط کاربری ساخته شد."
+  ok "Web UI built."
 }
 
-switch_current() {  # جابه‌جایی اتمی لینک current
+switch_current() {  # atomically switch the current
   ln -sfn "$1" "$CURRENT.tmp"
   mv -Tf "$CURRENT.tmp" "$CURRENT"
 }
 
-manage() {  # اجرای manage.py با کاربر crm و تنظیمات سرور
+manage() {  # run manage.py as the crm user with the server settings
   (
     set -a
     # shellcheck disable=SC1090
@@ -385,7 +385,7 @@ prune_releases() {
   done
 }
 
-# ----------------------------------------------------------------- دیتابیس
+# ----------------------------------------------------------------- Database
 
 pg() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qtAX "$@"; }
 
@@ -400,17 +400,17 @@ setup_database() {
   if [ -z "$(pg -c "SELECT 1 FROM pg_database WHERE datname='crm'")" ]; then
     pg -c "CREATE DATABASE crm OWNER crm ENCODING 'UTF8' TEMPLATE template0"
   fi
-  ok "دیتابیس آماده است."
+  ok "Database is ready."
 }
 
 restore_database() {  # restore_database DUMP
-  [ -s "$1" ] || fail "فایل بکاپ دیتابیس پیدا نشد: $1"
+  [ -s "$1" ] || fail "Database backup file not found: $1"
   pg -c "DROP DATABASE IF EXISTS crm WITH (FORCE)"
   pg -c "CREATE DATABASE crm OWNER crm ENCODING 'UTF8' TEMPLATE template0"
   runuser -u postgres -- pg_restore -d crm --no-owner --role=crm --exit-on-error <"$1"
 }
 
-# ----------------------------------------------------------------- systemd و Nginx
+# ----------------------------------------------------------------- systemd and Nginx
 
 write_unit() {
   cat >"$UNIT_FILE" <<EOF
@@ -515,7 +515,7 @@ EOF
 )
 
   {
-    echo "# ساخته‌شده توسط نصب‌کننده CRM — برای تغییر از «sudo crm reconfigure» استفاده کنید."
+    echo "# Generated by the CRM installer — use 'sudo crm reconfigure' to change it."
     if [ "$mode" = domain ]; then
       if [ "$https_port" = 443 ]; then redirect="https://\$host\$request_uri"; else redirect="https://\$host:$https_port\$request_uri"; fi
       echo "server {"
@@ -558,22 +558,22 @@ obtain_certificate() {
   email=$(env_get CRM_ACME_EMAIL)
   if [ -s "/etc/letsencrypt/live/$domain/fullchain.pem" ]; then
     write_nginx "/etc/letsencrypt/live/$domain/fullchain.pem" "/etc/letsencrypt/live/$domain/privkey.pem"
-    ok "گواهی Let's Encrypt موجود برای $domain استفاده شد."
+    ok "Using the existing Let's Encrypt certificate for $domain."
     return
   fi
-  # ابتدا با گواهی موقت بالا می‌آییم تا Nginx بتواند درخواست تأیید Let's Encrypt را پاسخ دهد
+  # Start with a temporary certificate so Nginx can answer the Let's Encrypt challenge
   self_signed_cert "$domain"
   write_nginx
-  say "دریافت گواهی رایگان Let's Encrypt برای $domain"
+  say "Requesting a free Let's Encrypt certificate for $domain"
   args=(certonly --webroot -w "$ACME_ROOT" -d "$domain" --non-interactive --agree-tos --deploy-hook "systemctl reload nginx")
   if [ -n "$email" ]; then args+=(--email "$email"); else args+=(--register-unsafely-without-email); fi
   printf '\n$ certbot %s\n' "${args[*]}" >>"$LOG"
   if certbot "${args[@]}" >>"$LOG" 2>&1; then
     write_nginx "/etc/letsencrypt/live/$domain/fullchain.pem" "/etc/letsencrypt/live/$domain/privkey.pem"
-    ok "گواهی معتبر دریافت شد و خودکار تمدید می‌شود."
+    ok "Certificate issued; it renews automatically."
   else
-    warn "دریافت گواهی ناموفق بود (معمولاً: رکورد DNS دامنه به این سرور اشاره نمی‌کند یا پورت 80 از اینترنت بسته است)."
-    warn "فعلاً با گواهی موقت (خودامضا) کار می‌کند و مرورگر هشدار می‌دهد. پس از رفع مشکل اجرا کنید: sudo crm reconfigure"
+    warn "Could not get a certificate (usually: the domain's DNS record does not point to this server, or port 80 is closed to the internet)."
+    warn "Running with a temporary self-signed certificate for now; browsers will show a warning. After fixing it, run: sudo crm reconfigure"
   fi
 }
 
@@ -581,7 +581,7 @@ configure_web() {
   if [ "$(env_get CRM_MODE)" = domain ]; then obtain_certificate; else write_nginx; fi
 }
 
-# ----------------------------------------------------------------- سلامت
+# ----------------------------------------------------------------- Health
 
 health_ok() {
   local port body
@@ -605,9 +605,9 @@ public_health_ok() {
   fi
 }
 
-# ----------------------------------------------------------------- بکاپ
+# ----------------------------------------------------------------- Backup
 
-make_backup() {  # make_backup LABEL → مسیر بکاپ در BACKUP_DIR
+make_backup() {  # make_backup LABEL → backup path in BACKUP_DIR
   local version stamp
   version=$(cat "$CURRENT/VERSION" 2>/dev/null || echo unknown)
   stamp=$(date +%Y%m%d-%H%M%S)
@@ -616,7 +616,7 @@ make_backup() {  # make_backup LABEL → مسیر بکاپ در BACKUP_DIR
   chmod 700 "$BACKUP_DIR"
   if ! runuser -u postgres -- pg_dump -Fc crm >"$BACKUP_DIR/db.dump" || [ ! -s "$BACKUP_DIR/db.dump" ]; then
     rm -rf "$BACKUP_DIR"
-    fail "بکاپ دیتابیس ناموفق بود؛ هیچ تغییری داده نشد."
+    fail "Database backup failed; nothing was changed."
   fi
   tar -czf "$BACKUP_DIR/media.tgz" -C "$MEDIA" .
   cp -a "$ENV_FILE" "$BACKUP_DIR/crm.env"
@@ -627,7 +627,7 @@ make_backup() {  # make_backup LABEL → مسیر بکاپ در BACKUP_DIR
   find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort | head -n -"$KEEP_BACKUPS" | xargs -r rm -rf
 }
 
-# ----------------------------------------------------------------- دستورها
+# ----------------------------------------------------------------- Commands
 
 install_self() {
   if [ -n "${1:-}" ] && [ -f "$1" ]; then install -m 755 "$1" "$SELF"; fi
@@ -638,37 +638,37 @@ new_release_dir() { echo "$RELEASES/$(cat "$1/VERSION")-$(date +%Y%m%d%H%M%S)"; 
 cmd_install() {
   local first rel final backend_port
   check_os
-  printf '\n%sنصب CRM سازمانی%s\n' "$B" "$N"
-  printf 'لاگ کامل نصب: %s\n' "$LOG"
+  printf '\n%sCRM installation%s\n' "$B" "$N"
+  printf 'Full install log: %s\n' "$LOG"
   ask_network
 
-  say "حساب مدیر کل"
-  ask "نام کاربری مدیر" "${CRM_ADMIN_USERNAME:-admin}"
+  say "Administrator account"
+  ask "Admin username" "${CRM_ADMIN_USERNAME:-admin}"
   ADMIN_USER="$REPLY"
   ADMIN_PASS="${CRM_ADMIN_PASSWORD:-}"
   GENERATED=0
   if [ -z "$ADMIN_PASS" ] && [ "$HAS_TTY" = 1 ]; then
     while true; do
-      ask_secret "رمز عبور مدیر (حداقل ۱۰ کاراکتر؛ خالی بگذارید تا تصادفی ساخته شود)"
+      ask_secret "Admin password (at least 10 characters; leave empty to generate one)"
       [ -z "$REPLY" ] && break
-      if [ "${#REPLY}" -lt 10 ]; then warn "رمز باید حداقل ۱۰ کاراکتر باشد."; continue; fi
+      if [ "${#REPLY}" -lt 10 ]; then warn "The password must be at least 10 characters."; continue; fi
       first="$REPLY"
-      ask_secret "تکرار رمز عبور"
+      ask_secret "Repeat the password"
       if [ "$REPLY" = "$first" ]; then ADMIN_PASS="$first"; break; fi
-      warn "دو رمز یکسان نیستند."
+      warn "The passwords do not match."
     done
   fi
   if [ -z "$ADMIN_PASS" ]; then ADMIN_PASS="$(rand 16)"; GENERATED=1; fi
 
-  printf '\n%sخلاصه:%s\n' "$B" "$N"
+  printf '\n%sSummary:%s\n' "$B" "$N"
   if [ "$MODE" = domain ]; then
-    printf '  آدرس: https://%s%s  (گواهی رایگان Let'"'"'s Encrypt)\n' "$DOMAIN" "$([ "$HTTPS_PORT" = 443 ] || echo ":$HTTPS_PORT")"
+    printf '  Address: https://%s%s  (free Let'"'"'s Encrypt certificate)\n' "$DOMAIN" "$([ "$HTTPS_PORT" = 443 ] || echo ":$HTTPS_PORT")"
   else
-    printf '  آدرس: http://%s%s\n' "$(server_ips | head -n1)" "$([ "$HTTP_PORT" = 80 ] || echo ":$HTTP_PORT")"
+    printf '  Address: http://%s%s\n' "$(server_ips | head -n1)" "$([ "$HTTP_PORT" = 80 ] || echo ":$HTTP_PORT")"
   fi
-  printf '  مدیر: %s\n  مسیر نصب: %s\n' "$ADMIN_USER" "$BASE"
+  printf '  Admin: %s\n  Install path: %s\n' "$ADMIN_USER" "$BASE"
   if [ "$HAS_TTY" = 1 ] && [ -z "${CRM_YES:-}" ]; then
-    ask_yes_no "نصب شروع شود؟" y || fail "نصب لغو شد."
+    ask_yes_no "Start the installation?" y || fail "Installation cancelled."
   fi
 
   install_packages
@@ -681,7 +681,7 @@ cmd_install() {
     done
     umask 027
     cat >"$ENV_FILE" <<EOF
-# تنظیمات CRM — توسط نصب‌کننده ساخته شده است. پس از تغییر: sudo crm restart
+# CRM settings — generated by the installer. After changing: sudo crm restart
 DJANGO_SETTINGS_MODULE=config.settings.prod
 DJANGO_SECRET_KEY=$(rand 64)
 POSTGRES_DB=crm
@@ -706,42 +706,42 @@ EOF
   rel="$RELEASES/new-$$"
   rm -rf "$rel"
   fetch_source "$rel"
-  build_release "$rel" || fail "ساخت برنامه ناموفق بود."
+  build_release "$rel" || fail "Build failed."
   final=$(new_release_dir "$rel")
   mv "$rel" "$final"
   env_set CRM_VERSION "$(cat "$final/VERSION")"
 
   setup_database
   switch_current "$final"
-  say "آماده‌سازی دیتابیس"
+  say "Preparing the database"
   run manage migrate --noinput
   CRM_ADMIN_USERNAME="$ADMIN_USER" CRM_ADMIN_PASSWORD="$ADMIN_PASS" run manage bootstrap
-  ok "جدول‌ها، نقش‌ها و حساب مدیر ساخته شدند."
+  ok "Tables, roles and the admin account are ready."
 
-  say "راه‌اندازی سرویس‌ها"
+  say "Starting services"
   write_unit
   run systemctl restart "$SERVICE"
   if ! health_ok 60; then
     journalctl -u "$SERVICE" -n 30 --no-pager >&2 || true
-    fail "سرویس Backend بالا نیامد."
+    fail "The backend service did not start."
   fi
   configure_web
-  public_health_ok || warn "برنامه اجرا شد ولی بررسی از طریق Nginx موفق نبود. وضعیت را با «sudo crm status» ببینید."
+  public_health_ok || warn "CRM is running but the check through Nginx failed. See 'sudo crm status'."
   install_self "$final/install.sh"
   prune_releases
 
-  printf '\n%s✅ نصب نسخه %s کامل شد.%s\n\n' "$G" "$(env_get CRM_VERSION)" "$N"
-  printf '  آدرس:        %s\n' "$(public_url)"
-  printf '  نام کاربری:  %s\n' "$ADMIN_USER"
+  printf '\n%s✅ CRM %s installed.%s\n\n' "$G" "$(env_get CRM_VERSION)" "$N"
+  printf '  Address:   %s\n' "$(public_url)"
+  printf '  Username:  %s\n' "$ADMIN_USER"
   if [ "$GENERATED" = 1 ]; then
-    printf '  رمز عبور:    %s%s%s\n' "$B" "$ADMIN_PASS" "$N"
-    printf '  %sاین رمز فقط همین یک بار نمایش داده می‌شود. پس از ورود از صفحه پروفایل عوضش کنید.%s\n' "$Y" "$N"
+    printf '  Password:  %s%s%s\n' "$B" "$ADMIN_PASS" "$N"
+    printf '  %sThis password is shown only once. Change it from the profile page after logging in.%s\n' "$Y" "$N"
   fi
-  printf '\n  مدیریت: sudo crm status | update | backup | rollback | reconfigure | restart | logs\n\n'
+  printf '\n  Manage: sudo crm status | update | backup | rollback | reconfigure | restart | logs\n\n'
 }
 
 cmd_update() {
-  installed || fail "CRM نصب نیست. برای نصب: curl -fsSL $SCRIPT_URL | sudo bash"
+  installed || fail "CRM is not installed. To install: curl -fsSL $SCRIPT_URL | sudo bash"
   local tmp new_version old_version prev final
   old_version=$(cat "$CURRENT/VERSION" 2>/dev/null || echo unknown)
   tmp="$RELEASES/new-$$"
@@ -751,24 +751,24 @@ cmd_update() {
   if [ "$new_version" = "$old_version" ] && [ -z "${CRM_FORCE:-}" ]; then
     rm -rf "$tmp"
     install_self "$CURRENT/install.sh"
-    ok "آخرین نسخه ($old_version) نصب است. برای نصب دوباره: sudo CRM_FORCE=1 crm update"
+    ok "The latest version ($old_version) is already installed. To reinstall: sudo CRM_FORCE=1 crm update"
     return
   fi
-  say "آپدیت $old_version ← $new_version"
+  say "Updating $old_version → $new_version"
   install_packages
   if ! build_release "$tmp"; then
     rm -rf "$tmp"
-    fail "ساخت نسخه جدید ناموفق بود. هیچ تغییری روی سیستم فعلی داده نشد."
+    fail "Building the new version failed. The running system was not changed."
   fi
   final=$(new_release_dir "$tmp")
   mv "$tmp" "$final"
 
-  say "بکاپ کامل پیش از آپدیت"
+  say "Full backup before updating"
   make_backup "before-$new_version"
-  ok "بکاپ: $BACKUP_DIR"
+  ok "Backup: $BACKUP_DIR"
 
   prev=$(readlink -f "$CURRENT")
-  say "جایگزینی و اجرای Migration"
+  say "Switching to the new version and running migrations"
   run systemctl stop "$SERVICE"
   switch_current "$final"
   env_set CRM_VERSION "$new_version"
@@ -776,12 +776,12 @@ cmd_update() {
     configure_web
     install_self "$final/install.sh"
     prune_releases
-    printf '\n%s✅ آپدیت به نسخه %s انجام شد.%s\n' "$G" "$new_version" "$N"
-    printf 'بکاپ پیش از آپدیت: %s\n' "$BACKUP_DIR"
+    printf '\n%s✅ Updated to version %s.%s\n' "$G" "$new_version" "$N"
+    printf 'Backup taken before the update: %s\n' "$BACKUP_DIR"
     return
   fi
 
-  warn "نسخه جدید سالم بالا نیامد؛ برگشت خودکار به $old_version ..."
+  warn "The new version did not start cleanly; rolling back automatically to $old_version ..."
   { tail -n 80 "$LOG"; echo "--- journal ---"; journalctl -u "$SERVICE" -n 60 --no-pager; } >"$BACKUP_DIR/failed-update.log" 2>&1 || true
   systemctl stop "$SERVICE" || true
   switch_current "$prev"
@@ -791,56 +791,56 @@ cmd_update() {
   systemctl start "$SERVICE"
   if health_ok 60; then
     rm -rf "$final"
-    fail "آپدیت انجام نشد و سیستم به نسخه $old_version برگشت و سالم است. لاگ خطا: $BACKUP_DIR/failed-update.log"
+    fail "The update failed; the system was rolled back to $old_version and is healthy. Error log: $BACKUP_DIR/failed-update.log"
   fi
-  fail "برگشت خودکار هم سالم بالا نیامد. خروجی «sudo crm status» و «sudo crm logs» را برای پشتیبانی بفرستید."
+  fail "The automatic rollback did not come up either. Send the output of 'sudo crm status' and 'sudo crm logs' to support."
 }
 
 cmd_backup() {
-  installed || fail "CRM نصب نیست."
-  say "گرفتن بکاپ از نسخه $(cat "$CURRENT/VERSION")"
+  installed || fail "CRM is not installed."
+  say "Backing up version $(cat "$CURRENT/VERSION")"
   make_backup manual
-  ok "بکاپ در $BACKUP_DIR ذخیره شد."
+  ok "Backup saved to $BACKUP_DIR."
   ls -lh "$BACKUP_DIR"
 }
 
 cmd_rollback() {
-  installed || fail "CRM نصب نیست."
+  installed || fail "CRM is not installed."
   local target="${1:-}" release dir
   if [ -z "$target" ]; then
-    printf 'بکاپ‌های موجود (جدیدترین آخر):\n'
+    printf 'Available backups (newest last):\n'
     find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort
-    printf '\nبرای برگشت: sudo crm rollback <مسیر یکی از پوشه‌های بالا>\n'
+    printf '\nTo roll back: sudo crm rollback <one of the folders above>\n'
     return
   fi
   target=$(readlink -f "$target")
-  [ -s "$target/db.dump" ] || fail "$target بکاپ کامل نیست."
-  (cd "$target" && sha256sum --quiet -c SHA256SUMS) || fail "بکاپ آسیب دیده است (SHA256 مطابقت ندارد)."
-  printf 'برگشت به نسخه %s از بکاپ %s\n' "$(cat "$target/VERSION")" "$target"
-  printf 'همه تغییرات بعد از زمان این بکاپ از بین می‌روند.\n'
+  [ -s "$target/db.dump" ] || fail "$target is not a complete backup."
+  (cd "$target" && sha256sum --quiet -c SHA256SUMS) || fail "The backup is corrupted (SHA256 mismatch)."
+  printf 'Rolling back to version %s from backup %s\n' "$(cat "$target/VERSION")" "$target"
+  printf 'All changes made after this backup will be lost.\n'
   if [ -z "${CRM_YES:-}" ]; then
-    [ "$HAS_TTY" = 1 ] || fail "برای اجرای بدون پرسش، CRM_YES=1 بدهید."
-    ask "برای ادامه بنویسید yes" ""
-    [ "$REPLY" = yes ] || fail "لغو شد. هیچ تغییری داده نشد."
+    [ "$HAS_TTY" = 1 ] || fail "Set CRM_YES=1 to run without a prompt."
+    ask "Type yes to continue" ""
+    [ "$REPLY" = yes ] || fail "Cancelled. Nothing was changed."
   fi
 
-  say "بکاپ ایمنی از وضعیت فعلی"
+  say "Safety backup of the current state"
   make_backup before-rollback
-  ok "بکاپ ایمنی: $BACKUP_DIR"
+  ok "Safety backup: $BACKUP_DIR"
 
   release=$(cat "$target/release" 2>/dev/null || true)
   dir="$RELEASES/$release"
   if [ -z "$release" ] || [ ! -f "$dir/frontend/dist/index.html" ]; then
-    [ -s "$target/source.tar.gz" ] || fail "کد نسخه این بکاپ در دسترس نیست."
-    say "بازسازی نسخه $(cat "$target/VERSION") از کد ذخیره‌شده در بکاپ"
+    [ -s "$target/source.tar.gz" ] || fail "The source code for this backup is not available."
+    say "Rebuilding version $(cat "$target/VERSION") from the source stored in the backup"
     dir="$RELEASES/$(cat "$target/VERSION")-$(date +%Y%m%d%H%M%S)"
     mkdir -p "$dir"
     tar -xzf "$target/source.tar.gz" -C "$dir" --strip-components=1
     cp "$target/source.tar.gz" "$dir/.source.tar.gz"
-    build_release "$dir" || fail "بازسازی نسخه بکاپ ناموفق بود؛ هیچ تغییری داده نشد."
+    build_release "$dir" || fail "Rebuilding the backup version failed; nothing was changed."
   fi
 
-  say "بازگردانی کد، دیتابیس و فایل‌ها"
+  say "Restoring code, database and files"
   run systemctl stop "$SERVICE"
   switch_current "$dir"
   env_set CRM_VERSION "$(cat "$dir/VERSION")"
@@ -849,13 +849,13 @@ cmd_rollback() {
   chown -R crm:crm "$MEDIA"
   write_unit
   run systemctl start "$SERVICE"
-  health_ok 60 || fail "سیستم پس از برگشت سالم بالا نیامد. بکاپ ایمنی: $BACKUP_DIR"
+  health_ok 60 || fail "The system did not come up after the rollback. Safety backup: $BACKUP_DIR"
   install_self "$dir/install.sh"
-  ok "سیستم به نسخه $(cat "$dir/VERSION") برگشت."
+  ok "Rolled back to version $(cat "$dir/VERSION")."
 }
 
 cmd_reconfigure() {
-  installed || fail "CRM نصب نیست."
+  installed || fail "CRM is not installed."
   ask_network
   if [ "$MODE" = domain ] && ! command -v certbot >/dev/null; then
     run apt-get install -y --no-install-recommends certbot
@@ -863,33 +863,33 @@ cmd_reconfigure() {
   apply_network_env
   configure_web
   run systemctl restart "$SERVICE"
-  health_ok 60 || fail "سرویس پس از تغییر تنظیمات بالا نیامد. «sudo crm logs» را ببینید."
-  ok "تنظیمات اعمال شد. آدرس: $(public_url)"
+  health_ok 60 || fail "The service did not start after the change. See 'sudo crm logs'."
+  ok "Settings applied. Address: $(public_url)"
 }
 
 cmd_status() {
-  installed || fail "CRM نصب نیست."
+  installed || fail "CRM is not installed."
   local s
-  printf '%sCRM نسخه %s%s — %s\n\n' "$B" "$(cat "$CURRENT/VERSION")" "$N" "$(public_url)"
+  printf '%sCRM version %s%s — %s\n\n' "$B" "$(cat "$CURRENT/VERSION")" "$N" "$(public_url)"
   for s in "$SERVICE" nginx postgresql redis-server; do
     if systemctl is-active --quiet "$s"; then printf '  %s✔%s %s\n' "$G" "$N" "$s"; else printf '  %s✖%s %s\n' "$R" "$N" "$s"; fi
   done
   printf '\n'
-  if health_ok 3 && public_health_ok; then ok "برنامه سالم است."; else warn "برنامه پاسخ سالم نمی‌دهد. «sudo crm logs» را ببینید."; fi
-  printf '\nبکاپ‌ها: %s (%s عدد)\n' "$BACKUPS" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name '20*' | wc -l)"
+  if health_ok 3 && public_health_ok; then ok "CRM is healthy."; else warn "CRM is not responding normally. See 'sudo crm logs'."; fi
+  printf '\nBackups: %s (%s)\n' "$BACKUPS" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name '20*' | wc -l)"
 }
 
 usage() {
   cat <<EOF
-استفاده: sudo crm <دستور>
+Usage: sudo crm <command>
 
-  status        وضعیت سرویس‌ها و آدرس برنامه
-  update        آپدیت به آخرین نسخه GitHub (با بکاپ و برگشت خودکار)
-  backup        بکاپ دستی (دیتابیس، فایل‌ها، تنظیمات)
-  rollback [B]  فهرست بکاپ‌ها یا برگشت به بکاپ B
-  reconfigure   تغییر دامنه یا پورت
-  restart       راه‌اندازی دوباره برنامه
-  logs [-f]     لاگ برنامه
+  status        Service status and the CRM address
+  update        Update to the latest GitHub version (with backup and automatic rollback)
+  backup        Manual backup (database, files, settings)
+  rollback [B]  List backups, or roll back to backup B
+  reconfigure   Change the domain or port
+  restart       Restart CRM
+  logs [-f]     Show CRM logs
 EOF
 }
 
@@ -912,7 +912,7 @@ main() {
     restart)
       run systemctl restart "$SERVICE"
       run systemctl reload nginx
-      if health_ok 60; then ok "برنامه دوباره راه‌اندازی شد."; else fail "برنامه بالا نیامد. «sudo crm logs» را ببینید."; fi ;;
+      if health_ok 60; then ok "CRM restarted."; else fail "CRM did not start. See 'sudo crm logs'."; fi ;;
     logs) if [ "${1:-}" = -f ]; then journalctl -u "$SERVICE" -f; else journalctl -u "$SERVICE" -n 100 --no-pager; fi ;;
     *) usage; exit 1 ;;
   esac

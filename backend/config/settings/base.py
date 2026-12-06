@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "apps.departments",
     "apps.announcements",
     "apps.tasks",
+    "apps.chat",
     "apps.audit",
     "apps.reports",
 ]
@@ -65,6 +66,14 @@ DATABASES = {
 }
 
 REDIS_URL = env("REDIS_URL", "redis://127.0.0.1:6379/0")
+# رویدادهای لحظه‌ای (WebSocket) از طریق Redis بین پردازه‌های Uvicorn پخش می‌شوند
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [REDIS_URL], "prefix": "crm:ws"},
+    }
+}
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",

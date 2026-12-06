@@ -35,8 +35,10 @@ class Transition:
 
 TRANSITIONS: dict[tuple[str, str], Transition] = {
     (S.NEW, S.IN_PROGRESS): Transition("responsible"),
-    (S.IN_PROGRESS, S.DONE_BY_USER): Transition("responsible", report_required=True),
-    (S.RETURNED, S.DONE_BY_USER): Transition("responsible", report_required=True),
+    # «تمام شد»: مسئول از هر وضعیت باز می‌تواند پایان کار را به مدیر اعلام کند؛ توضیح اختیاری است
+    (S.NEW, S.DONE_BY_USER): Transition("responsible"),
+    (S.IN_PROGRESS, S.DONE_BY_USER): Transition("responsible"),
+    (S.RETURNED, S.DONE_BY_USER): Transition("responsible"),
     (S.RETURNED, S.IN_PROGRESS): Transition("responsible"),
     (S.DONE_BY_USER, S.APPROVED): Transition("manager"),
     (S.DONE_BY_USER, S.RETURNED): Transition("manager", note_required=True),

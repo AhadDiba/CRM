@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path("tasks", views.TaskListCreateView.as_view(), name="tasks"),
     path("tasks/meta", views.TaskMetaView.as_view(), name="task-meta"),
+    path("tasks/awaiting-count", views.AwaitingApprovalCountView.as_view(), name="task-awaiting-count"),
     path("tasks/<int:pk>", views.TaskDetailView.as_view(), name="task-detail"),
     path("tasks/<int:pk>/status", views.TaskStatusView.as_view(), name="task-status"),
     path("tasks/<int:pk>/approve", views.TaskApproveView.as_view(), name="task-approve"),

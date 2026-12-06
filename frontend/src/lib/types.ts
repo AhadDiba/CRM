@@ -195,3 +195,41 @@ export interface TaskSummary {
   mine_count: number;
   awaiting_approval?: Task[];
 }
+
+/* ------------------------------------------------------------------ گفتگو */
+
+export interface ChatConversation {
+  id: number;
+  kind: "room" | "direct";
+  title: string;
+  other_user: { id: number; full_name: string; is_active: boolean } | null;
+  member_count: number;
+  unread: number;
+  last_message: { body: string; sender_id: number } | null;
+  last_message_at: string | null;
+  can_manage: boolean;
+}
+
+export interface ChatMessage {
+  id: number;
+  conversation_id: number;
+  sender: { id: number; full_name: string };
+  body: string;
+  created_at: string;
+}
+
+export interface ChatContact {
+  id: number;
+  full_name: string;
+  username: string;
+}
+
+export interface ChatRoomDetail {
+  conversation: ChatConversation;
+  members: ChatContact[];
+}
+
+export interface ChatMessagesPage {
+  results: ChatMessage[];
+  has_more: boolean;
+}

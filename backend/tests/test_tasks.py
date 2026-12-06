@@ -151,14 +151,11 @@ def test_full_lifecycle(admin_client, finance, standard_user):
     ali = client_for(standard_user)
 
     detail = ali.get(url).data
-    assert detail["permissions"]["transitions"] == ["in_progress"]
+    assert detail["permissions"]["transitions"] == ["in_progress", "done_by_user"]
     assert detail["permissions"]["can_edit"] is False
 
     assert ali.post(f"{url}/status", {"status": "in_progress"}, format="json").data["status"] == "in_progress"
 
-    # بدون گزارش نمی‌توان «انجام شد» زد
-    res = ali.post(f"{url}/status", {"status": "done_by_user"}, format="json")
-    assert res.status_code == 400 and "report" in res.data["fields"]
     res = ali.post(f"{url}/status", {"status": "done_by_user", "report": "فاکتورها بررسی شد."}, format="json")
     assert res.data["status"] == "done_by_user" and res.data["progress"] == 100
     assert res.data["report_count"] == 1
@@ -171,8 +168,9 @@ def test_full_lifecycle(admin_client, finance, standard_user):
     res = admin_client.post(f"{url}/return", {"note": "مبلغ فاکتور ۳ اشتباه است."}, format="json")
     assert res.data["status"] == "returned"
 
-    res = ali.post(f"{url}/status", {"status": "done_by_user", "report": "اصلاح شد."}, format="json")
-    assert res.data["status"] == "done_by_user"
+    # «تمام شد» بدون توضیح هم پذیرفته می‌شود
+    res = ali.post(f"{url}/status", {"status": "done_by_user"}, format="json")
+    assert res.data["status"] == "done_by_user" and res.data["report_count"] == 1
     res = admin_client.post(f"{url}/approve")
     assert res.data["status"] == "approved"
     assert res.data["approved_by"]["id"] is not None
@@ -409,3 +407,13 @@ def test_dashboard_task_stats(admin_client, finance, standard_user):
     mine = ali.get("/api/v1/reports/dashboard").data["tasks"]
     assert {x["id"] for x in mine["mine"]} == {t["id"]}  # تسک done_by_user دیگر در «کارهای من» نیست
     assert "awaiting_approval" not in mine
+
+
+def test_finished_directly_from_new_notifies_admin_list(admin_client, finance, standard_user):
+    task = create(admin_client, finance, assignment_type="users", assignee_ids=[standard_user.id])
+    res = client_for(standard_user).post(f"{TASKS}/{task['id']}/status", {"status": "done_by_user"}, format="json")
+    assert res.status_code == 200 and res.data["status"] == "done_by_user" and res.data["progress"] == 100
+    waiting = admin_client.get("/api/v1/reports/dashboard").data["tasks"]["awaiting_approval"]
+    assert [t["id"] for t in waiting] == [task["id"]]
+    assert admin_client.get(f"{TASKS}/awaiting-count").data == {"count": 1}
+    assert client_for(standard_user).get(f"{TASKS}/awaiting-count").data == {"count": 0}

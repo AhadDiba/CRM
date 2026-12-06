@@ -31,6 +31,9 @@ class Actions:
     TASK_REPORTED = "task.reported"
     TASK_ATTACHMENT_ADDED = "task.attachment_added"
     TASK_ARCHIVED = "task.archived"
+    CHAT_ROOM_CREATED = "chat.room_created"
+    CHAT_ROOM_UPDATED = "chat.room_updated"
+    CHAT_ROOM_ARCHIVED = "chat.room_archived"
 
 
 ACTION_LABELS_FA = {
@@ -57,6 +60,9 @@ ACTION_LABELS_FA = {
     Actions.TASK_REPORTED: "ثبت گزارش کار",
     Actions.TASK_ATTACHMENT_ADDED: "افزودن پیوست به تسک",
     Actions.TASK_ARCHIVED: "بایگانی تسک",
+    Actions.CHAT_ROOM_CREATED: "ایجاد اتاق گفتگو",
+    Actions.CHAT_ROOM_UPDATED: "تغییر اتاق گفتگو",
+    Actions.CHAT_ROOM_ARCHIVED: "بایگانی اتاق گفتگو",
 }
 
 

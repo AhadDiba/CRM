@@ -5,3 +5,5 @@ psycopg[binary]~=3.2
 argon2-cffi~=23.1
 redis~=5.2
 uvicorn[standard]~=0.34
+channels~=4.3
+channels-redis~=4.3

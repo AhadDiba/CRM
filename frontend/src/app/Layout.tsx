@@ -1,8 +1,12 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+
+import { useChatUnread } from "@/features/chat/ChatPage";
+import { api } from "@/lib/api";
 
 import { cn } from "@/lib/cn";
+import { toFaDigits } from "@/lib/digits";
 import type { Me, Theme } from "@/lib/types";
 
 import { ME_KEY, useAuth } from "./auth";
@@ -13,6 +17,7 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   perm?: string;
+  badge?: number;
 }
 
 const icon = (d: string) => (
@@ -35,6 +40,17 @@ const ADMIN_NAV: NavItem[] = [
 
 export function Layout() {
   const { me, can } = useAuth();
+  const location = useLocation();
+  const fullBleed = location.pathname.startsWith("/chat");
+  const isManager = can("task.approve");
+  const chatEnabled = can("chat.with_users") || can("chat.with_admin");
+  const unread = useChatUnread(!!me && chatEnabled).data?.unread ?? 0;
+  const awaiting = useQuery({
+    queryKey: ["tasks", "awaiting-count"],
+    queryFn: () => api.get<{ count: number }>("tasks/awaiting-count"),
+    enabled: !!me && isManager,
+    refetchInterval: 60_000,
+  }).data?.count ?? 0;
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("crm-sidebar") === "1");
   const [mobileOpen, setMobileOpen] = useState(false);
   if (!me) return null;
@@ -58,7 +74,12 @@ export function Layout() {
         <img src="/icon.svg" alt="" className="size-7" />
         {!collapsed && <span className="font-bold">سامانه سازمان</span>}
       </div>
-      <NavGroup items={MAIN_NAV.filter((i) => !i.perm || can(i.perm))} collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
+      <NavGroup
+        items={[
+          ...MAIN_NAV.filter((i) => !i.perm || can(i.perm)).map((i) => (i.to === "/tasks" ? { ...i, badge: awaiting } : i)),
+          ...(chatEnabled ? [{ to: "/chat", label: "پیام‌ها", icon: icon("M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"), badge: unread }] : []),
+        ]}
+        collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
       {departmentNav.length > 0 && (
         <NavGroup title="دپارتمان‌های من" items={departmentNav} collapsed={collapsed} onNavigate={() => setMobileOpen(false)} />
       )}
@@ -100,11 +121,17 @@ export function Layout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar me={me} onMenu={() => setMobileOpen(true)} />
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-6xl p-4 sm:p-6">
+        {fullBleed ? (
+          <main className="min-h-0 flex-1 overflow-hidden">
             <Outlet />
-          </div>
-        </main>
+          </main>
+        ) : (
+          <main className="flex-1 overflow-y-auto">
+            <div className="mx-auto max-w-6xl p-4 sm:p-6">
+              <Outlet />
+            </div>
+          </main>
+        )}
       </div>
     </div>
   );
@@ -130,8 +157,16 @@ function NavGroup({ title, items, collapsed, onNavigate }: { title?: string; ite
             )
           }
         >
-          {item.icon}
-          {!collapsed && <span className="truncate">{item.label}</span>}
+          <span className="relative">
+            {item.icon}
+            {collapsed && !!item.badge && <span className="absolute -top-1 -end-1 size-2.5 rounded-full bg-red-500" aria-hidden />}
+          </span>
+          {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+          {!collapsed && !!item.badge && (
+            <span className="min-w-5 rounded-full bg-red-500 px-1.5 text-center text-xs font-medium leading-5 text-white" aria-label={`${toFaDigits(item.badge)} مورد جدید`}>
+              {toFaDigits(item.badge)}
+            </span>
+          )}
         </NavLink>
       ))}
     </div>

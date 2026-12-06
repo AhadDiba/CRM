@@ -425,3 +425,17 @@ class TaskMetaView(APIView):
                 "allowed_extensions": sorted(ALLOWED_TYPES),
             }
         )
+
+
+class AwaitingApprovalCountView(APIView):
+    """تعداد تسک‌هایی که مسئول «تمام شد» زده و منتظر تأیید این مدیرند (برای نشانگر منو)."""
+
+    permission_classes = [IsAuthenticated, require("task.view")]
+
+    def get(self, request):
+        from apps.accounts.access import get_grants
+
+        if not get_grants(request.user).has_any_scope("task.approve"):
+            return Response({"count": 0})
+        count = tasks_visible_to(request.user).filter(status=Task.Status.DONE_BY_USER).count()
+        return Response({"count": count})
